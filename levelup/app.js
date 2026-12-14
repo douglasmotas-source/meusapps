@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.1.6';
+const VERSION = '1.1.7';
 const KEY = 'levelup.v1';
 
 /* ---------- utilidades ---------- */
@@ -460,17 +460,45 @@ function render() {
   if (tab === 'historico') renderHistorico(m);
   if (tab === 'evolucao') renderEvolucao(m);
 }
+const CHEV = '<svg class="mc-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>';
+function modeCard(ctx) {
+  const t = today();
+  const done = S.workouts.filter(w => !w.planned);
+  const inDays = n => done.filter(w => w.date > addDays(t, -n) && w.date <= t).length;
+  const last = done.map(w => w.date).sort().pop();
+  const p = ctx.program || activeProgram();
+  if (p) {
+    const total = p.phases.reduce((a, f) => a + f.weeks, 0);
+    const started = !!ctx.program;
+    const idx = started ? ctx.phaseIdx : -1;
+    const bars = p.phases.map((f, i) => `<div class="mc-ph${i < idx ? ' past' : i === idx ? ' now' : ''}" style="flex:${f.weeks}"><i>${i === idx ? `<b style="width:${Math.round(ctx.wip / f.weeks * 100)}%"></b>` : ''}</i><span>${esc(f.name)}</span></div>`).join('');
+    const comp = p.competition ? Math.max(0, daysBetween(t, p.competition)) : null;
+    const head = started
+      ? `<div class="mc-big num">Semana ${ctx.week}<small> de ${total}</small></div><div class="mc-sub">${esc(ctx.phase.name)} · semana ${ctx.wip} de ${ctx.phase.weeks}${ctx.goal ? ` · <span class="mc-goal">${esc(ctx.goal)}</span>` : ''}</div>`
+      : `<div class="mc-big num">Começa ${fmtShort(p.start)}</div><div class="mc-sub">${total} semanas · ${p.phases.length} fases</div>`;
+    return `<button class="card navy modecard" id="modecard" data-mode="prog">
+      <div class="mc-top"><span class="mc-eye">Programa de treino</span>${CHEV}</div>
+      <div class="mc-name">${esc(p.name)}</div>
+      ${head}
+      <div class="mc-bars">${bars}</div>
+      <div class="mc-foot"><span>${fmtShort(p.start)} a ${fmtShort(programEnd(p))}</span>${comp != null ? `<span>Competição ${comp === 0 ? 'hoje' : comp === 1 ? 'amanhã' : `em ${comp} dias`}</span>` : ''}</div>
+    </button>`;
+  }
+  const goals = (S.freeGoal || '').split(/\s+e\s+|,\s*/).filter(Boolean).map(g => g.charAt(0).toUpperCase() + g.slice(1));
+  return `<button class="card modecard" id="modecard" data-mode="free">
+    <div class="mc-top"><span class="mc-eye">Modo livre</span>${CHEV}</div>
+    <div class="mc-name">Treinos sem fases</div>
+    <div class="mc-goals">${goals.length ? goals.map(g => `<span class="mc-chip">${esc(g)}</span>`).join('') : '<span class="mc-chip ghost">Definir objetivo</span>'}</div>
+    <div class="mc-stl">Treinos realizados</div><div class="mc-stats">
+      <div><b class="num">${inDays(7)}</b><span>em 7 dias</span></div>
+      <div><b class="num">${inDays(30)}</b><span>em 30 dias</span></div>
+      <div><b class="num">${last ? fmtShort(last) : '—'}</b><span>o último</span></div>
+    </div>
+  </button>`;
+}
 function renderTreinar(m, ctx) {
   let h = '';
-  if (ctx.program) {
-    const p = ctx.program;
-    h += `<div class="card navy"><div class="muted">Programa ${esc(p.name)}</div><div class="num" style="font-size:24px;font-weight:700;margin:2px 0 10px">Semana ${ctx.week} de ${ctx.total}</div>
-      <div style="display:flex;gap:4px">${p.phases.map((f, i) => `<div style="flex:${f.weeks};height:10px;border-radius:5px;background:${i < ctx.phaseIdx ? '#2C3E66' : i === ctx.phaseIdx ? '#FF7A1A' : '#2C3E66'};opacity:${i <= ctx.phaseIdx ? 1 : .5}"></div>`).join('')}</div>
-      <div class="row" style="margin-top:8px">${p.phases.map((f, i) => `<span class="muted" style="flex:${f.weeks};font-size:12px;${i === ctx.phaseIdx ? 'color:#fff;font-weight:600' : ''}">${esc(f.name)}</span>`).join('')}</div>
-      ${p.competition ? `<div class="muted" style="margin-top:8px">Competição: ${fmtDate(p.competition)}</div>` : ''}</div>`;
-  } else {
-    h += `<div class="card"><b>Modo livre</b><p class="muted" style="margin:4px 0 12px">Registre do jeito que quiser. Para treinar por fases, crie um programa de 8 ou 12 semanas.</p><button class="btn sm" id="newprog">Criar programa</button></div>`;
-  }
+  h += modeCard(ctx);
   const row = w => `<button class="it" data-w="${w.id}"><div class="sp"><div style="font-weight:600">${fmtDate(w.date)}</div><div class="muted">${w.entries.map(e => exById(e.ex)?.name).filter(Boolean).slice(0, 3).join(', ')}${w.entries.length > 3 ? '…' : ''}</div></div>${w.planned ? '<span class="pill">Planejado</span>' : `<span class="pill">${w.entries.filter(e => e.sets.length).length}</span>`}</button>`;
   const pl = S.workouts.filter(w => w.planned).sort((a, b) => a.date < b.date ? -1 : 1);
   if (pl.length) h += `<div class="lbl">Planejados</div><div class="card list" style="padding:4px 14px">${pl.map(row).join('')}</div>`;
@@ -481,7 +509,7 @@ function renderTreinar(m, ctx) {
   m.innerHTML = h;
   const b = document.createElement('button'); b.className = 'btn o cta'; b.textContent = 'Adicionar treino'; b.onclick = () => openWorkout(null); document.body.append(b);
   m.querySelectorAll('[data-w]').forEach(el => el.onclick = () => openWorkout(S.workouts.find(w => w.id === el.dataset.w)));
-  const np = m.querySelector('#newprog'); if (np) np.onclick = () => openProgram();
+  const mc = m.querySelector('#modecard'); if (mc) mc.onclick = () => mc.dataset.mode === 'free' ? openFree() : openProgram();
 }
 function renderHistorico(m) {
   const ws = S.workouts.slice().sort((a, b) => a.date < b.date ? 1 : -1);
