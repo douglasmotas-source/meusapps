@@ -200,7 +200,7 @@ footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
   </fieldset>
  </section>
 </div></main>
-<footer class="band"><div class="wrap" id="foot">Os dados ficam salvos neste aparelho.</div></footer>
+<footer class="band"><div class="wrap" id="foot">Os dados ficam salvos neste aparelho. Versão 3.</div></footer>
 <div id="toast" hidden role="status"><span id="toastMsg"></span><button type="button" id="toastBtn">Desfazer</button></div>
 <script>
 {
@@ -440,7 +440,8 @@ let tt;function toast(m,undo){$('#toastMsg').textContent=m;const b=$('#toastBtn'
 
 window.addEventListener('hashchange',route);
 load();resetForm();renderTop();route();
-if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+if('serviceWorker'in navigator){let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl||!navigator.serviceWorker.controller)return;rl=true;location.reload()})}
 }
 </script>
 </body>
