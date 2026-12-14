@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.3.2';
+const VERSION = '1.3.3';
 const KEY = 'levelup.v1';
 
 /* ---------- utilidades ---------- */
@@ -72,6 +72,10 @@ load();
 function fitHeight() {
   const h = Math.max(innerHeight, document.documentElement.clientHeight);
   document.documentElement.style.setProperty('--apph', h + 'px');
+  /* se o iOS já deixou a faixa do indicador de início fora da janela, não soma o recuo de novo */
+  const sa = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const gap = Math.max(screen.width, screen.height) - h;
+  document.documentElement.style.setProperty('--sabx', sa && innerHeight >= innerWidth && gap >= 20 ? '0px' : 'env(safe-area-inset-bottom)');
 }
 fitHeight(); addEventListener('resize', fitHeight); addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
 
