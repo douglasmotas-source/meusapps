@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.3.3';
+const VERSION = '1.3.4';
 const KEY = 'levelup.v1';
 
 /* ---------- utilidades ---------- */
@@ -161,7 +161,7 @@ function repsFor(ctx, item) {
 function ctxLine(ctx) {
   if (ctx.program) return `Semana ${ctx.week} de ${ctx.total} · ${ctx.phase.name} · ${ctx.goal}`;
   if (ctx.mode === 'split') return `Fichas ${ctx.letters.join('')} · Treino ${ctx.letter} · ${ctx.goal}`;
-  if (ctx.mode === 'fullbody') return `Full Body · ${ctx.weekDone} de ${ctx.perWeek} treinos na semana`;
+  if (ctx.mode === 'fullbody') return `Full Body · ${ctx.weekDone} de ${ctx.perWeek} na semana · ${ctx.goal}`;
   return `Treino livre${S.freeGoal ? ' · ' + S.freeGoal : ''}`;
 }
 
@@ -801,7 +801,7 @@ function drawDrawer() {
     <button class="m" data-a="tpl">Fichas <span>${S.templates.length}</span></button>
     <button class="m" data-a="ex">Exercícios <span>${S.exercises.length}</span></button>
     <button class="m" data-a="bk">Backup <span>${S.workouts.length} treinos</span></button>
-    <p class="foot">LevelUp v${VERSION} · dados só neste aparelho<br><span style="opacity:.6">tela ${screen.height} · janela ${innerHeight} · app ${Math.round(document.body.getBoundingClientRect().height)}</span></p>`;
+    <p class="foot">LevelUp v${VERSION} · dados só neste aparelho</p>`;
 }
 function openDrawer() {
   drawDrawer();
@@ -947,12 +947,14 @@ function modeBack(id) {
   if (id === 'split') {
     const sch = S.split.letters;
     return `<label class="f">Divisão</label><div class="seg">${['AB', 'ABC', 'ABCD'].map(k => `<button type="button" class="chip${k === sch ? ' on' : ''}" data-scheme="${k}">${k}</button>`).join('')}</div>
+      ${goalChips(S.split.goal || 'Hipertrofia')}
       <div class="mb-rows">${splitRows(sch)}</div>
       <button class="btn o full" data-do="split-ok">Usar Fichas</button>`;
   }
   if (id === 'fullbody') {
     ensureFullBodyTpl();
     return `<label class="f">Treinos por semana</label><div class="seg">${[2, 3].map(k => `<button type="button" class="chip${k === S.fullbody.perWeek ? ' on' : ''}" data-pw="${k}">${k}×</button>`).join('')}</div>
+      ${goalChips(S.fullbody.goal || 'Hipertrofia')}
       <label class="f">Ficha</label>${tplSelect('fb-tpl', S.fullbody.tpl)}
       <p class="mb-m">Sem dia marcado: o app conta quantos treinos você fez na semana. Dá para trocar exercícios em cada treino.</p>
       <button class="btn o full" data-do="fb-ok">Usar Full Body</button>`;
@@ -960,6 +962,7 @@ function modeBack(id) {
   return `<label class="f">Objetivo geral</label><input id="fr-goal" value="${esc(S.freeGoal)}"><div class="chips" style="margin-top:8px">${GOALS.map(g => `<button type="button" class="chip" data-goal="${g}">${g}</button>`).join('')}</div>
     <button class="btn o full" data-do="free-ok" style="margin-top:14px">Usar Treino livre</button>`;
 }
+function goalChips(cur) { return `<label class="f">Objetivo</label><div class="chips gch">${GOALS.map(g => `<button type="button" class="chip${g === cur ? ' on' : ''}" data-g1="${g}">${g}</button>`).join('')}</div>`; }
 function tplSelect(id, val) { return `<select id="${id}">${S.templates.map(t => `<option value="${t.id}" ${t.id === val ? 'selected' : ''}>${esc(t.name.replace(/^AB?C?D? · [A-D]: /, ''))}</option>`).join('')}</select>`; }
 function splitRows(sch) { ensureSplitTpls(sch); return sch.split('').map(L => `<div class="mb-row"><b>${L}</b>${tplSelect('sp-' + L, S.split.tpls[L])}</div>`).join(''); }
 function openModes(start, flip) {
@@ -998,6 +1001,8 @@ function openModes(start, flip) {
     if (sc) { box.querySelectorAll('[data-scheme]').forEach(b => b.classList.toggle('on', b === sc)); const rows = card.querySelector('.mb-rows'); rows.innerHTML = splitRows(sc.dataset.scheme); rows.dataset.scheme = sc.dataset.scheme; squish(rows); return; }
     const pw = e.target.closest('[data-pw]');
     if (pw) { box.querySelectorAll('[data-pw]').forEach(b => b.classList.toggle('on', b === pw)); return; }
+    const g1 = e.target.closest('[data-g1]');
+    if (g1) { g1.parentElement.querySelectorAll('[data-g1]').forEach(b => b.classList.toggle('on', b === g1)); squish(g1); return; }
     const g = e.target.closest('[data-goal]');
     if (g) { const inp = box.querySelector('#fr-goal'); const parts = inp.value ? inp.value.split(/\s+e\s+|,\s*/).filter(Boolean) : []; if (!parts.includes(g.dataset.goal)) parts.push(g.dataset.goal); inp.value = parts.join(' e '); squish(g); return; }
     const b = e.target.closest('[data-do]'); if (!b) return;
@@ -1009,10 +1014,11 @@ function openModes(start, flip) {
     if (act === 'prog-new') { close(); closeDrawer(); return openNewProgram(); }
     if (act === 'split-ok') {
       const on = box.querySelector('[data-scheme].on'); const sch = on ? on.dataset.scheme : S.split.letters;
+      const gs = card.querySelector('[data-g1].on'); if (gs) S.split.goal = gs.dataset.g1;
       S.split.letters = sch; sch.split('').forEach(L => { const sel = box.querySelector('#sp-' + L); if (sel) S.split.tpls[L] = sel.value; });
       return finish('split', `Modalidade: Fichas ${sch}`);
     }
-    if (act === 'fb-ok') { const on = box.querySelector('[data-pw].on'); S.fullbody.perWeek = on ? +on.dataset.pw : 3; S.fullbody.tpl = box.querySelector('#fb-tpl').value; return finish('fullbody'); }
+    if (act === 'fb-ok') { const gf = card.querySelector('[data-g1].on'); if (gf) S.fullbody.goal = gf.dataset.g1; const on = box.querySelector('[data-pw].on'); S.fullbody.perWeek = on ? +on.dataset.pw : 3; S.fullbody.tpl = box.querySelector('#fb-tpl').value; return finish('fullbody'); }
     if (act === 'free-ok') { const inp = box.querySelector('#fr-goal'); S.freeGoal = inp.value; return finish('free'); }
   });
 }
