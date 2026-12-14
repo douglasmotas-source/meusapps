@@ -16,22 +16,21 @@
 <style>
 :root{--g0:#E6E8EC;--g1:#D3D7DE;--g2:#C9CDD4;--g3:#4A5468;--n0:#1B2A4A;--n1:#2C3E66;--n2:#C9D2E3;--o0:#FF7A1A;--o1:#D65C10;--w:#FFFFFF;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom);--ease:cubic-bezier(.2,.8,.3,1)}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{background:var(--n0)}
+html{background:var(--n0);height:100%;overflow:hidden}
 html,body{margin:0;color:var(--n0);font:16px/1.45 Inter,system-ui,-apple-system,sans-serif;overscroll-behavior:none}
-body{background:var(--n0);min-height:100vh;overflow-x:clip}
+body{background:var(--g0);height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;position:relative}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer}
 h1,h2,h3,.num{font-family:'Space Grotesk',Inter,sans-serif}
-.top{position:sticky;top:0;z-index:5;background:var(--n0);color:var(--w);padding:calc(var(--sat) + 14px) 20px 16px;display:flex;align-items:center;gap:14px}
+.top{position:relative;flex:none;z-index:5;background:var(--n0);color:var(--w);padding:calc(var(--sat) + 14px) 20px 16px;display:flex;align-items:center;gap:14px}
 .top svg{width:40px;height:40px;border-radius:10px;flex:none}
 .top .t{flex:1;min-width:0}
 .top .k{font-size:13px;color:var(--n2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top h1{margin:0;font-size:26px;line-height:1.15}
 .iconbtn{width:44px;height:44px;border:0;border-radius:12px;background:var(--n1);color:var(--w);display:grid;place-items:center;flex:none}
 .iconbtn svg{width:22px;height:22px;border-radius:0}
-main{background:var(--g0);min-height:calc(100vh - var(--sat) - 76px);padding:16px 16px calc(var(--sab) + 110px)}
-.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--n0);display:flex;padding:6px 6px calc(var(--sab) + 6px)}
-.tabs::after{content:'';position:absolute;left:0;right:0;top:100%;height:120px;background:var(--n0)}
+main{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;background:var(--g0);padding:16px 16px 96px}
+.tabs{position:relative;flex:none;z-index:6;background:var(--n0);display:flex;padding:6px 6px calc(var(--sab) + 6px)}
 .tabs button{flex:1;border:0;background:none;color:var(--n2);font-size:12px;font-weight:500;padding:8px 0;display:flex;flex-direction:column;align-items:center;gap:3px;min-height:52px}
 .tabs button svg{width:22px;height:22px}
 .tabs button.on{color:var(--o0)}
@@ -47,7 +46,7 @@ main{background:var(--g0);min-height:calc(100vh - var(--sat) - 76px);padding:16p
 .btn.g{background:var(--g0);color:var(--n0);border:1px solid var(--g2)}
 .btn.full{width:100%}
 .btn.sm{min-height:40px;padding:0 14px;font-size:14px;border-radius:12px}
-.cta{position:fixed;left:16px;right:16px;bottom:calc(var(--sab) + 80px);z-index:4;min-height:56px;font-size:17px;box-shadow:0 10px 24px rgba(27,42,74,.25)}
+.cta{position:absolute;left:16px;right:16px;bottom:calc(var(--sab) + 80px);z-index:4;min-height:56px;font-size:17px;box-shadow:0 10px 24px rgba(27,42,74,.25)}
 .list .it{display:flex;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid var(--g1);background:none;border-left:0;border-right:0;border-top:0;width:100%;text-align:left}
 .list .it:last-child{border-bottom:0}
 .pill{display:inline-block;font-size:12px;font-weight:600;border-radius:8px;padding:2px 8px;background:var(--g0);color:var(--n0)}
