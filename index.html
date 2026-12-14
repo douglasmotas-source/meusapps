@@ -27,6 +27,9 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",sys
 .band{padding-block:clamp(20px,4vw,48px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
 .wrap{max-width:1100px;margin:0 auto}
 header.band{background:var(--em);color:#fff;padding-top:max(20px,env(safe-area-inset-top,0px))}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#cfgBtn{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:14px;background:rgba(0,0,0,.16)}
+#cfgBtn:active{background:rgba(0,0,0,.3)}
 h1{font-size:clamp(30px,6vw,46px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
 h2{font-size:clamp(24px,4vw,32px);line-height:1.1;margin:0 0 6px;font-weight:800}
 h3{font-size:18px;margin:24px 0 8px}
@@ -121,7 +124,7 @@ footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
 <div id="demo" class="demo" hidden><span>Você está vendo dados de exemplo. Nada aqui é salvo.</span><button id="demoExit" type="button">Sair do exemplo</button></div>
 <header class="band">
  <div class="wrap">
-  <h1>Meu peso</h1>
+  <div class="hd"><h1>Meu peso</h1><a href="#ajustes" id="cfgBtn" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 100 100" width="30" height="30" aria-hidden="true"><rect x="8" y="10" width="84" height="84" rx="17" fill="#fff"/><rect x="23" y="23" width="54" height="27" rx="9" fill="#ffd6e0"/><path d="M30 50a20 20 0 0 1 40 0z" fill="#ffd6e0"/><line x1="50" y1="48" x2="58" y2="36" stroke="#0b0b0b" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="48" r="4" fill="#0b0b0b"/><rect x="29" y="72" width="42" height="7" rx="3.5" fill="#00a86b"/></svg></a></div>
   <div class="hero">
    <div id="top"></div>
    <form class="card" id="form" autocomplete="off">
@@ -200,7 +203,7 @@ footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
   </fieldset>
  </section>
 </div></main>
-<footer class="band"><div class="wrap" id="foot">Os dados ficam salvos neste aparelho. Versão 3.</div></footer>
+<footer class="band"><div class="wrap" id="foot">Os dados ficam salvos neste aparelho. Versão 4.</div></footer>
 <div id="toast" hidden role="status"><span id="toastMsg"></span><button type="button" id="toastBtn">Desfazer</button></div>
 <script>
 {
@@ -438,7 +441,8 @@ $('#demoExit').addEventListener('click',stopDemo);
 /* ---------- aviso ---------- */
 let tt;function toast(m,undo){$('#toastMsg').textContent=m;const b=$('#toastBtn');b.hidden=!undo;b.onclick=()=>{undo();$('#toast').hidden=true};$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,undo?6000:3500)}
 
-window.addEventListener('hashchange',route);
+window.addEventListener('hashchange',()=>{route();if(location.hash==='#ajustes')$('#v-ajustes').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
+$('#cfgBtn').addEventListener('click',ev=>{if(location.hash==='#ajustes'){ev.preventDefault();$('#v-ajustes').scrollIntoView({behavior:'smooth'})}});
 load();resetForm();renderTop();route();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 if('serviceWorker'in navigator){let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl||!navigator.serviceWorker.controller)return;rl=true;location.reload()})}
