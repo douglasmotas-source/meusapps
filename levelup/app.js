@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.0.0';
+const VERSION = '1.1.0';
 const KEY = 'levelup.v1';
 
 /* ---------- utilidades ---------- */
@@ -297,7 +297,7 @@ function draftFor(date) {
   return { id: null, date, entries };
 }
 function itemFor(ctx, exId) { return ctx.tpl ? ctx.tpl.items.find(i => i.ex === exId || (i.alts || []).includes(exId)) : null; }
-function newEntry(exId, ctx, item, excludeId, pair) {
+function suggestSets(exId, ctx, item, excludeId) {
   const ex = exById(exId);
   item = item || itemFor(ctx, exId);
   const ss = sessions(exId, excludeId);
@@ -312,76 +312,130 @@ function newEntry(exId, ctx, item, excludeId, pair) {
     const ls = last && last.sets[i];
     sets.push({ load: ex.measure === 'load' ? (pred ? pred.load : ls ? ls.load : null) : null, reps: rr ? rr[1] : ls ? ls.reps : lastTop ? lastTop.reps : null });
   }
-  return { ex: exId, sets, pred: pred ? { load: pred.load, raw: pred.raw ?? null, method: pred.method } : null, pair: item ? !!item.pair : !!pair, rpe: null };
+  return { sets, pred: pred ? { load: pred.load, raw: pred.raw ?? null, method: pred.method } : null };
 }
+function newEntry(exId, ctx, item, excludeId, pair) {
+  item = item || itemFor(ctx, exId);
+  return { ex: exId, sets: [], pred: null, pair: item ? !!item.pair : !!pair, rpe: null, open: false };
+}
+const isDone = w => w.entries.some(en => en.sets.length);
 function openWorkout(existing) {
-  const date0 = existing ? existing.date : today();
-  const w = existing ? JSON.parse(JSON.stringify(existing)) : draftFor(date0);
+  const w = existing ? JSON.parse(JSON.stringify(existing)) : draftFor(today());
+  w.entries.forEach(en => { en.open = en.sets.length > 0; });
   let ctx = context(w.date);
-  const sub = () => `${ctxLine(ctx)}`;
-  const sh = openSheet({ title: existing ? 'Editar treino' : 'Treino de hoje', sub: sub(), body(bd) { bd.addEventListener('input', onInput); bd.addEventListener('click', onClick); },
+  let touched = false, labelFn = null;
+  const title = existing ? (isDone(existing) ? 'Editar treino' : 'Treino planejado') : 'Novo treino';
+  const sh = openSheet({ title, sub: ctxLine(ctx), body(bd) { bd.addEventListener('input', onInput); bd.addEventListener('click', onClick); },
     foot(ft, close) {
-      ft.innerHTML = `<button class="btn" id="addex" aria-label="Adicionar exercício" style="width:56px;padding:0;font-size:26px">+</button>${existing ? '<button class="btn g" id="delw" style="padding:0 14px">Excluir</button>' : ''}<button class="btn o sp" id="savew">Salvar treino</button>`;
-      ft.querySelector('#addex').onclick = () => openPicker({ title: 'Adicionar exercício', onPick: id => { w.entries.push(newEntry(id, ctx, null, w.id)); draw(); setTimeout(() => sh.bd.scrollTo({ top: sh.bd.scrollHeight, behavior: 'smooth' }), 50); } });
-      ft.querySelector('#savew').onclick = () => { if (saveWorkout(w)) { close(); render(); } };
+      ft.innerHTML = `<button class="btn" id="addex" aria-label="Adicionar exercício" style="width:56px;padding:0;font-size:26px">+</button>${existing ? '<button class="btn g" id="delw" style="padding:0 14px">Excluir</button>' : ''}<button class="btn o sp" id="savew">Salvar</button>`;
+      const sv = ft.querySelector('#savew');
+      const label = () => { sv.textContent = w.entries.some(e => e.open) ? 'Salvar treino' : 'Salvar como planejado'; };
+      labelFn = label; label();
+      ft.querySelector('#addex').onclick = () => openPicker({ title: 'Adicionar exercício', onPick: id => {
+        w.entries.push(newEntry(id, ctx, null, w.id)); touched = true; draw(w.entries.length - 1);
+        setTimeout(() => sh && sh.bd.scrollTo({ top: sh.bd.scrollHeight, behavior: 'smooth' }), 60);
+      } });
+      sv.onclick = () => { if (!w.entries.length) { shake(sv); toast('Adicione pelo menos um exercício'); return; } if (saveWorkout(w)) { close(); render(); } };
       const d = ft.querySelector('#delw'); if (d) d.onclick = () => { if (confirm('Excluir este treino?')) { S.workouts = S.workouts.filter(x => x.id !== w.id); save(); close(); render(); toast('Treino excluído'); } };
     } });
-  function draw() {
-    const bd = sh.bd;
-    let html = `<label class="f" for="wdate" style="margin-top:0">Data do treino</label><input type="date" id="wdate" value="${w.date}" max="${today()}">`;
-    if (ctx.program) html += `<p class="muted" style="margin:8px 4px 4px">Ficha ${esc(ctx.tpl ? ctx.tpl.name : '')}${ctx.phase.strategy === 'regress' ? ` · repetições desta semana: ${rangeTxt(repsFor(ctx, { ex: 'x', reps: ctx.phase.repsStart }))}` : ''}</p>`;
-    if (!w.entries.length) html += `<div class="empty">Nenhum exercício. Toque em + para adicionar.</div>`;
-    w.entries.forEach((en, i) => {
-      const ex = exById(en.ex) || { name: '(exercício removido)', measure: 'load', group: '' };
-      const item = itemFor(ctx, en.ex);
-      const isLoad = ex.measure === 'load';
-      const p = isLoad ? predict(en.ex, ctx, item, w.id) : null;
-      html += `<div class="ex ${en.pair && i > 0 ? 'pair' : ''}" data-i="${i}">
-        <div class="eh" data-hold="${i}"><div class="sp"><b>${en.pair && i > 0 ? '+ ' : ''}${esc(ex.name)}</b><div class="muted">${esc(lastTxt(en.ex, w.id))}</div></div>${item ? `<span class="pill n">${item.pct ? item.pct + '%' : ''} ${rangeTxt(repsFor(ctx, item))}</span>` : ''}</div>
-        ${isLoad ? `<div class="pred">${predText(p, ex)}</div>` : ''}
-        <div class="sets"><div class="sethd"><span>#</span><span>${isLoad ? unitTxt(ex) : ''}</span><span>${ex.measure === 'time' ? 'segundos' : 'reps'}</span><span></span></div>
-        ${en.sets.map((s, j) => `<div class="set"><span class="n">${j + 1}</span>${isLoad ? `<input inputmode="decimal" data-f="load" data-i="${i}" data-j="${j}" value="${s.load ?? ''}" aria-label="Carga da série ${j + 1}">` : '<span></span>'}<input inputmode="numeric" data-f="reps" data-i="${i}" data-j="${j}" value="${s.reps ?? ''}" aria-label="Repetições da série ${j + 1}"><button class="rm" data-rm="${i}.${j}" aria-label="Remover série">−</button></div>`).join('')}
-        <button class="addset" data-add="${i}">+ série</button>
-        <div class="row" style="margin-top:8px"><span class="muted sp">Esforço (opcional)</span><select data-rpe="${i}" style="width:120px;min-height:38px" aria-label="Esforço">${['', '6', '7', '8', '9', '10'].map(v => `<option value="${v}" ${String(en.rpe ?? '') === v ? 'selected' : ''}>${v ? 'RPE ' + v : '—'}</option>`).join('')}</select></div>
-        </div></div>`;
+  function setsHtml(en, i) {
+    const ex = exById(en.ex) || { measure: 'load' };
+    const isLoad = ex.measure === 'load';
+    const item = itemFor(ctx, en.ex);
+    const p = isLoad ? predict(en.ex, ctx, item, w.id) : null;
+    return `${isLoad ? `<div class="pred">${predText(p, ex)}</div>` : ''}
+      <div class="sets"><div class="sethd"><span>#</span><span>${isLoad ? unitTxt(ex) : ''}</span><span>${ex.measure === 'time' ? 'segundos' : 'reps'}</span><span></span></div>
+      ${en.sets.map((s, j) => `<div class="set"><span class="n">${j + 1}</span>${isLoad ? `<input inputmode="decimal" data-f="load" data-i="${i}" data-j="${j}" value="${s.load ?? ''}" aria-label="Carga da série ${j + 1}">` : '<span></span>'}<input inputmode="numeric" data-f="reps" data-i="${i}" data-j="${j}" value="${s.reps ?? ''}" aria-label="Repetições da série ${j + 1}"><button class="rm" data-rm="${i}.${j}" aria-label="Remover série">−</button></div>`).join('')}
+      <button class="addset" data-add="${i}">+ série</button>
+      <div class="row" style="margin-top:8px"><span class="muted sp">Esforço (opcional)</span><select data-rpe="${i}" style="width:120px;min-height:38px" aria-label="Esforço">${['', '6', '7', '8', '9', '10'].map(v => `<option value="${v}" ${String(en.rpe ?? '') === v ? 'selected' : ''}>${v ? 'RPE ' + v : '—'}</option>`).join('')}</select></div>
+      <button class="addset" data-clear="${i}" style="border-style:solid">Recolher sem registrar</button></div>`;
+  }
+  function entryHtml(en, i) {
+    const ex = exById(en.ex) || { name: '(exercício removido)' };
+    const item = itemFor(ctx, en.ex);
+    return `<div class="ex ${en.pair && i > 0 ? 'pair' : ''} ${en.open ? 'open' : ''}" data-i="${i}">
+      <div class="eh" data-hold="${i}" data-toggle="${i}" role="button" tabindex="0" aria-expanded="${en.open}"><span class="dot" aria-hidden="true"></span><div class="sp"><b>${en.pair && i > 0 ? '+ ' : ''}${esc(ex.name)}</b><div class="muted">${esc(lastTxt(en.ex, w.id))}</div></div>${item ? `<span class="pill n">${item.pct ? item.pct + '% ' : ''}${rangeTxt(repsFor(ctx, item))}</span>` : ''}<span class="chev" aria-hidden="true">›</span></div>
+      <div class="body"><div class="inner">${en.open ? setsHtml(en, i) : ''}</div></div></div>`;
+  }
+  function bindHold(el) {
+    longPress(el, (x, y) => {
+      const i = +el.dataset.hold, ex = exById(w.entries[i].ex);
+      el.dataset.lp = '1'; setTimeout(() => { delete el.dataset.lp; }, 700);
+      squish(el.closest('.ex'));
+      openMenu(x, y, ex ? ex.name : '', [
+        { label: 'Substituir', act: () => { const grp = ex ? S.exercises.filter(o => o.group === ex.group && o.id !== ex.id).map(o => o.id) : []; openPicker({ title: 'Substituir por', prefer: grp, onPick: id => { const old = w.entries[i]; w.entries[i] = newEntry(id, ctx, null, w.id, old.pair); touched = true; draw(i); } }); } },
+        { label: 'Excluir', danger: true, act: () => { const card = sh.bd.querySelector(`.ex[data-i="${i}"]`); touched = true; if (card) { card.classList.add('gone'); setTimeout(() => { w.entries.splice(i, 1); draw(); }, 220); } else { w.entries.splice(i, 1); draw(); } } },
+      ]);
     });
+  }
+  function draw(popIdx) {
+    const bd = sh.bd;
+    let html = `<label class="f" for="wdate" style="margin-top:0">Data do treino</label><input type="date" id="wdate" value="${w.date}">`;
+    if (ctx.program) html += `<p class="muted" style="margin:8px 4px 4px">Ficha ${esc(ctx.tpl ? ctx.tpl.name : '')}${ctx.phase.strategy === 'regress' ? ` · repetições desta semana: ${rangeTxt(repsFor(ctx, { ex: 'x', reps: ctx.phase.repsStart }))}` : ''}</p>`;
+    html += `<p class="muted" style="margin:4px 4px 10px">Toque num exercício para registrar. Fechado não conta como feito; sem nenhum aberto, o treino fica como planejado.</p>`;
+    if (!w.entries.length) html += `<div class="empty">Nenhum exercício. Toque em + para adicionar.</div>`;
+    html += w.entries.map(entryHtml).join('');
     html += `<p class="muted" style="text-align:center;margin:14px 0 4px">Toque e segure num exercício para excluir ou substituir.</p>`;
     bd.innerHTML = html;
-    bd.querySelectorAll('[data-hold]').forEach(el => longPress(el, (x, y) => {
-      const i = +el.dataset.hold, ex = exById(w.entries[i].ex);
-      openMenu(x, y, ex ? ex.name : '', [
-        { label: 'Substituir', act: () => { const grp = ex ? S.exercises.filter(o => o.group === ex.group && o.id !== ex.id).map(o => o.id) : []; openPicker({ title: 'Substituir por', prefer: grp, onPick: id => { const old = w.entries[i]; w.entries[i] = newEntry(id, ctx, null, w.id, old.pair); draw(); } }); } },
-        { label: 'Excluir', danger: true, act: () => { w.entries.splice(i, 1); draw(); } },
-      ]);
-    }));
+    bd.querySelectorAll('[data-hold]').forEach(bindHold);
+    if (popIdx != null) { const c = bd.querySelector(`.ex[data-i="${popIdx}"]`); if (c) { c.classList.add('pop'); setTimeout(() => c.classList.remove('pop'), 360); } }
     bd.querySelector('#wdate').addEventListener('change', e => {
       if (!e.target.value) return;
-      w.date = e.target.value; ctx = context(w.date); sh.sub(sub());
+      w.date = e.target.value; ctx = context(w.date); sh.sub(ctxLine(ctx));
       if (!existing && !touched) { const d = draftFor(w.date); w.entries = d.entries; }
       draw();
     });
+    if (labelFn) labelFn();
   }
-  let touched = false;
+  function toggle(i) {
+    const en = w.entries[i];
+    const card = sh.bd.querySelector(`.ex[data-i="${i}"]`);
+    squish(card);
+    touched = true;
+    if (!en.open) {
+      if (!en.sets.length) { const sg = suggestSets(en.ex, ctx, null, w.id); en.sets = sg.sets; en.pred = sg.pred; }
+      en.open = true;
+      card.querySelector('.inner').innerHTML = setsHtml(en, i);
+      requestAnimationFrame(() => { card.classList.add('open'); card.querySelector('.eh').setAttribute('aria-expanded', 'true'); });
+    } else {
+      en.open = false;
+      card.classList.remove('open'); card.querySelector('.eh').setAttribute('aria-expanded', 'false');
+      setTimeout(() => { if (!en.open) card.querySelector('.inner').innerHTML = ''; }, 300);
+    }
+    if (labelFn) labelFn();
+  }
   function onInput(e) {
     const t = e.target;
     if (t.dataset.f) { touched = true; const s = w.entries[+t.dataset.i].sets[+t.dataset.j]; s[t.dataset.f] = num(t.value); }
     if (t.dataset.rpe != null) { w.entries[+t.dataset.rpe].rpe = num(t.value); }
   }
+  function redrawSets(i) { const card = sh.bd.querySelector(`.ex[data-i="${i}"]`); card.querySelector('.inner').innerHTML = setsHtml(w.entries[i], i); }
   function onClick(e) {
+    const tg = e.target.closest('[data-toggle]');
+    if (tg) { if (!tg.dataset.lp) toggle(+tg.dataset.toggle); delete tg.dataset.lp; return; }
     const a = e.target.closest('[data-add]');
-    if (a) { const en = w.entries[+a.dataset.add]; const l = en.sets[en.sets.length - 1]; en.sets.push({ load: l ? l.load : null, reps: l ? l.reps : null }); touched = true; draw(); return; }
+    if (a) { const i = +a.dataset.add, en = w.entries[i]; const l = en.sets[en.sets.length - 1]; en.sets.push({ load: l ? l.load : null, reps: l ? l.reps : null }); touched = true; redrawSets(i); const rows = sh.bd.querySelectorAll(`.ex[data-i="${i}"] .set`); rows[rows.length - 1].classList.add('pop'); return; }
     const r = e.target.closest('[data-rm]');
-    if (r) { const [i, j] = r.dataset.rm.split('.').map(Number); w.entries[i].sets.splice(j, 1); if (!w.entries[i].sets.length) w.entries.splice(i, 1); touched = true; draw(); }
+    if (r) { const [i, j] = r.dataset.rm.split('.').map(Number); const row = r.closest('.set'); row.classList.add('gone'); touched = true; setTimeout(() => { w.entries[i].sets.splice(j, 1); if (!w.entries[i].sets.length) { w.entries[i].open = false; draw(); } else redrawSets(i); }, 180); return; }
+    const c = e.target.closest('[data-clear]');
+    if (c) { const i = +c.dataset.clear; w.entries[i].sets = []; w.entries[i].pred = null; toggle(i); }
   }
   draw();
 }
+function shake(el) { if (!el) return; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 450); }
+function squish(el) { if (!el) return; el.classList.remove('squish'); void el.offsetWidth; el.classList.add('squish'); setTimeout(() => el.classList.remove('squish'), 340); }
 function saveWorkout(w) {
-  const entries = w.entries.map(en => ({ ...en, sets: en.sets.filter(s => s.reps > 0 || s.load > 0) })).filter(en => en.sets.length);
-  if (!entries.length) { toast('Preencha pelo menos uma série'); return false; }
+  const entries = w.entries.map(en => {
+    const sets = en.open ? en.sets.filter(s => s.reps > 0 || s.load > 0) : [];
+    return { ex: en.ex, sets, pred: sets.length ? en.pred : null, pair: !!en.pair, rpe: sets.length ? en.rpe : null };
+  });
+  if (!entries.length) { toast('Adicione pelo menos um exercício'); return false; }
   const ctx = context(w.date);
-  const rec = { id: w.id || uid(), date: w.date, programId: ctx.program ? ctx.program.id : null, phaseIdx: ctx.program ? ctx.phaseIdx : null, week: ctx.program ? ctx.week : null, goal: ctx.goal || null, entries };
+  const done = entries.some(en => en.sets.length);
+  const rec = { id: w.id || uid(), date: w.date, planned: !done, programId: ctx.program ? ctx.program.id : null, phaseIdx: ctx.program ? ctx.phaseIdx : null, week: ctx.program ? ctx.week : null, goal: ctx.goal || null, entries };
   const prs = [];
   for (const en of entries) {
+    if (!en.sets.length) continue;
     const before = sessions(en.ex, rec.id).reduce((m, s) => Math.max(m, bestE1(s.en) || 0), 0);
     const now = bestE1(en) || 0;
     if (before && now > before + 0.01) prs.push(exById(en.ex)?.name);
@@ -389,7 +443,7 @@ function saveWorkout(w) {
   const i = S.workouts.findIndex(x => x.id === rec.id);
   if (i >= 0) S.workouts[i] = rec; else S.workouts.push(rec);
   save();
-  toast(prs.length > 2 ? `Recorde em ${prs.length} exercícios!` : prs.length ? `Recorde em ${prs.join(' e ')}!` : 'Treino salvo');
+  toast(!done ? 'Treino planejado salvo' : prs.length > 2 ? `Recorde em ${prs.length} exercícios!` : prs.length ? `Recorde em ${prs.join(' e ')}!` : 'Treino salvo');
   return true;
 }
 
@@ -417,9 +471,12 @@ function renderTreinar(m, ctx) {
   } else {
     h += `<div class="card"><b>Modo livre</b><p class="muted" style="margin:4px 0 12px">Registre do jeito que quiser. Para treinar por fases, crie um programa de 8 ou 12 semanas.</p><button class="btn sm" id="newprog">Criar programa</button></div>`;
   }
-  const ws = S.workouts.slice().sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 5);
+  const row = w => `<button class="it" data-w="${w.id}"><div class="sp"><div style="font-weight:600">${fmtDate(w.date)}</div><div class="muted">${w.entries.map(e => exById(e.ex)?.name).filter(Boolean).slice(0, 3).join(', ')}${w.entries.length > 3 ? '…' : ''}</div></div>${w.planned ? '<span class="pill">Planejado</span>' : `<span class="pill">${w.entries.filter(e => e.sets.length).length}</span>`}</button>`;
+  const pl = S.workouts.filter(w => w.planned).sort((a, b) => a.date < b.date ? -1 : 1);
+  if (pl.length) h += `<div class="lbl">Planejados</div><div class="card list" style="padding:4px 14px">${pl.map(row).join('')}</div>`;
+  const ws = S.workouts.filter(w => !w.planned).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 5);
   h += `<div class="lbl">Últimos treinos</div>`;
-  h += ws.length ? `<div class="card list" style="padding:4px 14px">${ws.map(w => `<button class="it" data-w="${w.id}"><div class="sp"><div style="font-weight:600">${fmtDate(w.date)}</div><div class="muted">${w.entries.map(e => exById(e.ex)?.name).filter(Boolean).slice(0, 3).join(', ')}${w.entries.length > 3 ? '…' : ''}</div></div><span class="pill">${w.entries.length}</span></button>`).join('')}</div>` : `<div class="card empty">Seus treinos vão aparecer aqui. As comparações ficam melhores com o tempo.</div>`;
+  h += ws.length ? `<div class="card list" style="padding:4px 14px">${ws.map(row).join('')}</div>` : `<div class="card empty">Seus treinos vão aparecer aqui. As comparações ficam melhores com o tempo.</div>`;
   h += `<p class="foot">Arraste da borda direita para abrir os ajustes · v${VERSION}</p>`;
   m.innerHTML = h;
   const b = document.createElement('button'); b.className = 'btn o cta'; b.textContent = 'Adicionar treino'; b.onclick = () => openWorkout(null); document.body.append(b);
@@ -435,7 +492,7 @@ function renderHistorico(m) {
     if (mk !== cur) { if (cur) h += '</div>'; cur = mk; h += `<div class="lbl">${mk}</div><div class="card list" style="padding:4px 14px">`; }
     const p = S.programs.find(x => x.id === w.programId);
     const ph = p && p.phases[w.phaseIdx];
-    h += `<button class="it" data-w="${w.id}"><div class="sp"><div style="font-weight:600">${fmtDate(w.date)}</div><div class="muted">${ph ? `${esc(ph.name)} · semana ${w.week} · ` : ''}${w.entries.map(e => exById(e.ex)?.name).filter(Boolean).join(', ')}</div></div></button>`;
+    h += `<button class="it" data-w="${w.id}"><div class="sp"><div style="font-weight:600">${fmtDate(w.date)}</div><div class="muted">${ph ? `${esc(ph.name)} · semana ${w.week} · ` : ''}${w.entries.map(e => exById(e.ex)?.name).filter(Boolean).join(', ')}</div></div>${w.planned ? '<span class="pill">Planejado</span>' : ''}</button>`;
   }
   m.innerHTML = h + '</div>';
   m.querySelectorAll('[data-w]').forEach(el => el.onclick = () => openWorkout(S.workouts.find(w => w.id === el.dataset.w)));
