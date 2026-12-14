@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const KEY = 'levelup.v1';
 
 /* ---------- utilidades ---------- */
@@ -347,9 +347,12 @@ function newEntry(exId, ctx, item, excludeId, pair) {
   return { ex: exId, sets: [], pred: null, pair: item ? !!item.pair : !!pair, rpe: null, open: false };
 }
 const isDone = w => w.entries.some(en => en.sets.length);
+const setOk = (en, x) => ((exById(en.ex) || { measure: 'load' }).measure === 'load' ? x.load > 0 : x.reps > 0);
+const hasVals = en => en.sets.some(x => setOk(en, x));
+const counts = en => hasVals(en) && (en.saved || en.edited);
 function openWorkout(existing) {
   const w = existing ? JSON.parse(JSON.stringify(existing)) : draftFor(today());
-  w.entries.forEach(en => { en.open = en.sets.length > 0; });
+  w.entries.forEach(en => { en.saved = hasVals(en); en.open = false; });
   let ctx = context(w.date);
   let touched = false, labelFn = null;
   const title = existing ? (isDone(existing) ? 'Editar treino' : 'Treino planejado') : 'Novo treino';
@@ -357,7 +360,7 @@ function openWorkout(existing) {
     foot(ft, close) {
       ft.innerHTML = `<button class="btn" id="addex" aria-label="Adicionar exercício" style="width:56px;padding:0;font-size:26px">+</button>${existing ? '<button class="btn g" id="delw" style="padding:0 14px">Excluir</button>' : ''}<button class="btn o sp" id="savew">Salvar</button>`;
       const sv = ft.querySelector('#savew');
-      const label = () => { sv.textContent = w.entries.some(e => e.open) ? 'Salvar treino' : 'Salvar como planejado'; };
+      const label = () => { sv.textContent = w.entries.some(counts) ? 'Salvar treino' : 'Salvar como planejado'; };
       labelFn = label; label();
       ft.querySelector('#addex').onclick = () => openPicker({ title: 'Adicionar exercício', onPick: id => {
         w.entries.push(newEntry(id, ctx, null, w.id)); touched = true; draw(w.entries.length - 1);
@@ -376,13 +379,13 @@ function openWorkout(existing) {
       ${en.sets.map((s, j) => `<div class="set"><span class="n">${j + 1}</span>${isLoad ? `<input inputmode="decimal" data-f="load" data-i="${i}" data-j="${j}" value="${s.load ?? ''}" aria-label="Carga da série ${j + 1}">` : '<span></span>'}<input inputmode="numeric" data-f="reps" data-i="${i}" data-j="${j}" value="${s.reps ?? ''}" aria-label="Repetições da série ${j + 1}"><button class="rm" data-rm="${i}.${j}" aria-label="Remover série">−</button></div>`).join('')}
       <button class="addset" data-add="${i}">+ série</button>
       <div class="row" style="margin-top:8px"><span class="muted sp lblinfo">Esforço (opcional)<button type="button" class="info" data-info="rpe" aria-label="O que é RPE?">i</button></span><select data-rpe="${i}" style="width:120px;min-height:38px" aria-label="Esforço">${['', '6', '7', '8', '9', '10'].map(v => `<option value="${v}" ${String(en.rpe ?? '') === v ? 'selected' : ''}>${v ? 'RPE ' + v : '—'}</option>`).join('')}</select></div>
-      <button class="addset" data-clear="${i}" style="border-style:solid">Recolher sem registrar</button></div>`;
+      <div class="exact"><button class="btn g sm" data-clear="${i}">Limpar</button><button class="btn o sm sp" data-saveex="${i}">${en.saved || en.wasSaved ? 'Salvar alterações' : 'Salvar exercício'}</button></div></div>`;
   }
   function entryHtml(en, i) {
     const ex = exById(en.ex) || { name: '(exercício removido)' };
     const item = itemFor(ctx, en.ex);
-    return `<div class="ex ${en.pair && i > 0 ? 'pair' : ''} ${en.open ? 'open' : ''}" data-i="${i}">
-      <div class="eh" data-hold="${i}" data-toggle="${i}" role="button" tabindex="0" aria-expanded="${en.open}"><span class="dot" aria-hidden="true"></span><div class="sp"><b>${en.pair && i > 0 ? '+ ' : ''}${esc(ex.name)}</b><div class="muted">${esc(lastTxt(en.ex, w.id))}</div></div>${item ? `<span class="pill n">${item.pct ? item.pct + '% ' : ''}${rangeTxt(repsFor(ctx, item))}</span>` : ''}<span class="chev" aria-hidden="true">›</span></div>
+    return `<div class="ex ${en.pair && i > 0 ? 'pair' : ''} ${en.open ? 'open' : ''} ${en.saved ? 'saved' : en.edited && hasVals(en) ? 'pending' : ''}" data-i="${i}">
+      <div class="eh" data-hold="${i}" data-toggle="${i}" role="button" tabindex="0" aria-expanded="${en.open}"><span class="dot" aria-hidden="true"></span><div class="sp"><b>${en.pair && i > 0 ? '+ ' : ''}${esc(ex.name)}</b><div class="muted">${esc(en.saved ? savedTxt(en) : lastTxt(en.ex, w.id))}</div></div>${item ? `<span class="pill n">${item.pct ? item.pct + '% ' : ''}${rangeTxt(repsFor(ctx, item))}</span>` : ''}<span class="chev" aria-hidden="true">›</span></div>
       <div class="body"><div class="inner">${en.open ? setsHtml(en, i) : ''}</div></div></div>`;
   }
   function bindHold(el) {
@@ -400,7 +403,7 @@ function openWorkout(existing) {
     const bd = sh.bd;
     let html = `<label class="f" for="wdate" style="margin-top:0">Data do treino</label><input type="date" id="wdate" value="${w.date}">`;
     if (ctx.program) html += `<p class="muted" style="margin:8px 4px 4px">Ficha ${esc(ctx.tpl ? ctx.tpl.name : '')}${ctx.phase.strategy === 'regress' ? ` · repetições desta semana: ${rangeTxt(repsFor(ctx, { ex: 'x', reps: ctx.phase.repsStart }))}` : ''}</p>`;
-    html += `<p class="muted" style="margin:4px 4px 10px">Toque num exercício para registrar. Fechado não conta como feito; sem nenhum aberto, o treino fica como planejado.</p>`;
+    html += `<p class="muted" style="margin:4px 4px 10px">Toque num exercício, preencha e toque em Salvar exercício. O círculo fica laranja quando ele está salvo. Sem nenhum exercício preenchido, o treino fica como planejado.</p>`;
     if (!w.entries.length) html += `<div class="empty">Nenhum exercício. Toque em + para adicionar.</div>`;
     html += w.entries.map(entryHtml).join('');
     html += `<p class="muted" style="text-align:center;margin:14px 0 4px">Toque e segure num exercício para excluir ou substituir.</p>`;
@@ -434,33 +437,61 @@ function openWorkout(existing) {
   }
   function onInput(e) {
     const t = e.target;
-    if (t.dataset.f) { touched = true; const s = w.entries[+t.dataset.i].sets[+t.dataset.j]; s[t.dataset.f] = num(t.value); }
-    if (t.dataset.rpe != null) { w.entries[+t.dataset.rpe].rpe = num(t.value); }
+    if (t.dataset.f) { touched = true; const en = w.entries[+t.dataset.i]; en.sets[+t.dataset.j][t.dataset.f] = num(t.value); en.edited = true; markDirty(+t.dataset.i); const cd = sh.bd.querySelector(`.ex[data-i="${t.dataset.i}"]`); if (cd) cd.classList.toggle('pending', hasVals(en)); }
+    if (t.dataset.rpe != null) { w.entries[+t.dataset.rpe].rpe = num(t.value); markDirty(+t.dataset.rpe); }
+    if (labelFn) labelFn();
+  }
+  function markDirty(i) {
+    const en = w.entries[i]; if (!en.saved) return;
+    en.saved = false; en.wasSaved = true;
+    const card = sh.bd.querySelector(`.ex[data-i="${i}"]`); if (!card) return;
+    card.classList.remove('saved'); const b = card.querySelector('[data-saveex]'); if (b) b.textContent = 'Salvar alterações';
+  }
+  function saveEntry(i, btn) {
+    const en = w.entries[i];
+    if (!hasVals(en)) { shake(btn); toast(((exById(en.ex) || {}).measure || 'load') === 'load' ? 'Preencha a carga' : 'Preencha as repetições'); return; }
+    en.saved = true; en.wasSaved = false; touched = true;
+    if (!saveWorkout(w, true)) return;
+    render();
+    const card = sh.bd.querySelector(`.ex[data-i="${i}"]`);
+    card.querySelector('.muted').textContent = savedTxt(en);
+    toggle(i);
+    card.classList.remove('pending'); card.classList.add('saved');
+    const dot = card.querySelector('.dot'); dot.classList.remove('pop'); void dot.offsetWidth; dot.classList.add('pop');
+    toast(`${exById(en.ex)?.name || 'Exercício'} salvo`);
+  }
+  function savedTxt(en) {
+    const ex = exById(en.ex) || { measure: 'load' };
+    const v = en.sets.filter(x => setOk(en, x));
+    return `${v.length} ${v.length === 1 ? 'série' : 'séries'}` + (ex.measure === 'load' ? ` · até ${Math.max(...v.map(x => x.load || 0))} kg` : '');
   }
   function redrawSets(i) { const card = sh.bd.querySelector(`.ex[data-i="${i}"]`); card.querySelector('.inner').innerHTML = setsHtml(w.entries[i], i); }
   function onClick(e) {
     const tg = e.target.closest('[data-toggle]');
     if (tg) { if (!tg.dataset.lp) toggle(+tg.dataset.toggle); delete tg.dataset.lp; return; }
     const a = e.target.closest('[data-add]');
-    if (a) { const i = +a.dataset.add, en = w.entries[i]; const l = en.sets[en.sets.length - 1]; en.sets.push({ load: l ? l.load : null, reps: l ? l.reps : null }); touched = true; redrawSets(i); const rows = sh.bd.querySelectorAll(`.ex[data-i="${i}"] .set`); rows[rows.length - 1].classList.add('pop'); return; }
+    if (a) { const i = +a.dataset.add, en = w.entries[i]; const l = en.sets[en.sets.length - 1]; en.sets.push({ load: l ? l.load : null, reps: l ? l.reps : null }); touched = true; en.edited = true; markDirty(i); redrawSets(i); const rows = sh.bd.querySelectorAll(`.ex[data-i="${i}"] .set`); rows[rows.length - 1].classList.add('pop'); return; }
     const r = e.target.closest('[data-rm]');
-    if (r) { const [i, j] = r.dataset.rm.split('.').map(Number); const row = r.closest('.set'); row.classList.add('gone'); touched = true; setTimeout(() => { w.entries[i].sets.splice(j, 1); if (!w.entries[i].sets.length) { w.entries[i].open = false; draw(); } else redrawSets(i); }, 180); return; }
+    if (r) { const [i, j] = r.dataset.rm.split('.').map(Number); const row = r.closest('.set'); row.classList.add('gone'); touched = true; w.entries[i].edited = true; markDirty(i); setTimeout(() => { w.entries[i].sets.splice(j, 1); if (!w.entries[i].sets.length) { w.entries[i].open = false; draw(); } else redrawSets(i); }, 180); return; }
     const c = e.target.closest('[data-clear]');
-    if (c) { const i = +c.dataset.clear; w.entries[i].sets = []; w.entries[i].pred = null; toggle(i); }
+    if (c) { const i = +c.dataset.clear; const en = w.entries[i]; const was = en.saved; en.sets = []; en.pred = null; en.saved = false; en.edited = false; sh.bd.querySelector(`.ex[data-i="${i}"]`).classList.remove('saved'); toggle(i); if (was) { saveWorkout(w, true); render(); } if (labelFn) labelFn(); return; }
+    const se = e.target.closest('[data-saveex]');
+    if (se) { saveEntry(+se.dataset.saveex, se); }
   }
   draw();
 }
 function shake(el) { if (!el) return; el.classList.remove('shake'); void el.offsetWidth; el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 450); }
 function squish(el) { if (!el) return; el.classList.remove('squish'); void el.offsetWidth; el.classList.add('squish'); setTimeout(() => el.classList.remove('squish'), 340); }
-function saveWorkout(w) {
+function saveWorkout(w, quiet) {
   const entries = w.entries.map(en => {
-    const sets = en.open ? en.sets.filter(s => s.reps > 0 || s.load > 0) : [];
+    const sets = counts(en) ? en.sets.filter(x => setOk(en, x)) : [];
     return { ex: en.ex, sets, pred: sets.length ? en.pred : null, pair: !!en.pair, rpe: sets.length ? en.rpe : null };
   });
   if (!entries.length) { toast('Adicione pelo menos um exercício'); return false; }
   const ctx = context(w.date);
   const done = entries.some(en => en.sets.length);
-  const rec = { id: w.id || uid(), date: w.date, planned: !done, programId: ctx.program ? ctx.program.id : null, phaseIdx: ctx.program ? ctx.phaseIdx : null, week: ctx.program ? ctx.week : null, goal: ctx.goal || null, entries };
+  if (!w.id) w.id = uid();
+  const rec = { id: w.id, date: w.date, planned: !done, programId: ctx.program ? ctx.program.id : null, phaseIdx: ctx.program ? ctx.phaseIdx : null, week: ctx.program ? ctx.week : null, goal: ctx.goal || null, entries };
   const prs = [];
   for (const en of entries) {
     if (!en.sets.length) continue;
@@ -471,6 +502,7 @@ function saveWorkout(w) {
   const i = S.workouts.findIndex(x => x.id === rec.id);
   if (i >= 0) S.workouts[i] = rec; else S.workouts.push(rec);
   save();
+  if (quiet) return true;
   toast(!done ? 'Treino planejado salvo' : prs.length > 2 ? `Recorde em ${prs.length} exercícios!` : prs.length ? `Recorde em ${prs.join(' e ')}!` : 'Treino salvo');
   return true;
 }

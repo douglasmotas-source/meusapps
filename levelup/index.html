@@ -110,7 +110,11 @@ table.t td.r,table.t th.r{text-align:right}
 .drawer .foot{color:var(--n2);margin-top:auto}
 .ex .eh{cursor:pointer}
 .ex .dot{width:12px;height:12px;border-radius:6px;border:2px solid var(--g2);flex:none;transition:background .2s,border-color .2s}
-.ex.open .dot{background:var(--o0);border-color:var(--o0)}
+.ex.open .dot{border-color:var(--o0)}
+.ex.pending .dot{border-color:var(--o0)}
+.ex.saved .dot{background:var(--o0);border-color:var(--o0)}
+.dot.pop{animation:pop .36s var(--ease)}
+.exact{display:flex;gap:8px;margin-top:10px}
 .ex .chev{font-size:24px;color:var(--g3);transition:transform .28s var(--ease);line-height:1}
 .ex.open .chev{transform:rotate(90deg)}
 .ex .body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .3s var(--ease)}
