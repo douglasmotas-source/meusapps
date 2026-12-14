@@ -45,7 +45,10 @@ p{margin:0 0 10px}
 .goal .bar i{display:block;height:100%;background:#fff}
 form.card{background:var(--card);color:var(--ink);border-radius:16px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
 form.card h2{font-size:20px}
-.row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.row{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px}
+input[type=date]{-webkit-appearance:none;appearance:none;width:100%;max-width:100%;text-align:left}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+input::placeholder{color:var(--mut);opacity:.6}
 label{display:block;font-size:14px;color:var(--mut);font-weight:600}
 input,select,textarea{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
 input#peso{font-size:28px;font-weight:800;padding:8px 12px}
@@ -96,7 +99,8 @@ td.n,th.n{text-align:right}
 .bars .t i.hi{background:var(--pki)}
 .bars .v{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
 .empty{background:var(--soft);border-radius:16px;padding:24px;text-align:center}
-.demo{background:var(--pk);color:var(--pki);padding:10px max(5vw,16px);font-weight:600;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.demo[hidden]{display:none}
+.demo{background:var(--pk);color:var(--pki);padding:max(10px,env(safe-area-inset-top,0px)) max(5vw,16px) 10px;font-weight:600;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
 .demo button{background:var(--pki);color:var(--bg);min-height:36px;padding:6px 12px}
 .act{display:flex;gap:4px;justify-content:flex-end}
 .act button{min-height:40px;padding:6px 10px;font-size:14px}
@@ -122,7 +126,7 @@ footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
    <div id="top"></div>
    <form class="card" id="form" autocomplete="off">
     <h2 id="formTitle">Registrar peso</h2>
-    <label for="peso">Peso (kg)<input id="peso" inputmode="decimal" placeholder="82,4" required></label>
+    <label for="peso">Peso (kg)<input id="peso" inputmode="decimal" placeholder="Ex.: 82,4" required></label>
     <div class="row" style="margin-top:10px">
      <label for="data">Data<input id="data" type="date" required></label>
      <label for="turno">Turno<select id="turno"><option value="manha">Manhã</option><option value="tarde">Tarde</option><option value="noite">Noite</option></select></label>
@@ -271,7 +275,7 @@ function chart(svg,o){const draw=()=>{const W=svg.clientWidth||600,H=+svg.getAtt
 
 /* ---------- topo ---------- */
 function renderTop(){const a=list(),el=$('#top');
- if(!a.length){el.innerHTML='<div class="big">— <small>kg</small></div><p class="sub">Registre seu primeiro peso ao lado. As comparações aparecem a partir da segunda semana.</p><button type="button" id="demoGo" style="margin-top:10px;background:#fff;color:#0b0b0b">Ver com dados de exemplo</button>';$('#demoGo').onclick=startDemo;return}
+ if(!a.length){el.innerHTML='<div class="big" style="font-size:clamp(34px,8vw,52px)">Nenhum peso ainda</div><p class="sub">Registre seu primeiro peso no formulário. As comparações aparecem a partir da segunda semana.</p><button type="button" id="demoGo" style="margin-top:10px;background:#fff;color:#0b0b0b">Ver com dados de exemplo</button>';$('#demoGo').onclick=startDemo;return}
  const e=a[a.length-1],n=dn(e.d),w=WD[wdOf(n)].toLowerCase();
  let h='<div class="big">'+f1(e.kg)+'<small>kg</small></div><p class="sub">'+WD[wdOf(n)]+', '+br(n)+' · '+TURNO[e.t]+'</p><div class="cmp">';
  for(const k of[1,4,12]){const p=sameWd(n,k);if(!p){h+='<div><b>—</b><span>'+k+(k>1?' semanas':' semana')+' antes: sem dado</span></div>';continue}
