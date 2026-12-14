@@ -194,7 +194,7 @@ footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
   <div id="histOut" style="margin-top:12px"></div>
  </section>
 </div></main>
-<footer class="band"><div class="wrap" id="foot">Os dados ficam salvos neste aparelho. Versão 6.</div></footer>
+<footer class="band"><div class="wrap" id="foot"><span id="footTxt">Os dados ficam salvos neste aparelho.</span> Versão 7.</div></footer>
 <div id="scrim" hidden></div>
 <aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" aria-hidden="true" inert>
  <div class="dhead"><h2 id="dTitle">Ajustes</h2><button type="button" id="dClose" aria-label="Fechar ajustes">✕</button></div>
@@ -210,6 +210,13 @@ footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
   <fieldset><legend>Semana começa em</legend>
    <label class="opt"><input type="radio" name="ws" value="1">Segunda-feira</label>
    <label class="opt"><input type="radio" name="ws" value="0">Domingo</label>
+  </fieldset>
+  <fieldset><legend>Salvar no GitHub</legend>
+   <p class="hint" style="margin-top:0">Com a sincronização ligada, cada registro é salvo sozinho num repositório privado seu no GitHub. Em outro aparelho, é só conectar com a mesma chave.</p>
+   <label for="ghRepo">Repositório (dono/nome)<input id="ghRepo" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="usuario/meu-peso-dados"></label>
+   <label for="ghTok" style="margin-top:10px">Chave de acesso (token)<input id="ghTok" type="password" autocomplete="off" placeholder="github_pat_..."></label>
+   <div class="chips"><button type="button" id="ghOn">Conectar</button><button type="button" id="ghNow" hidden>Sincronizar agora</button><button type="button" id="ghOff" hidden>Desconectar</button></div>
+   <p class="hint" id="ghInfo" role="status"></p>
   </fieldset>
   <fieldset><legend>Cópia de segurança</legend>
    <p class="hint" style="margin-top:0">Os dados ficam só neste aparelho. Exporte uma cópia de vez em quando e guarde no app Arquivos ou no iCloud Drive.</p>
@@ -247,11 +254,19 @@ const num=s=>{const v=parseFloat(String(s).trim().replace(',','.'));return isFin
 const mean=a=>a.reduce((s,x)=>s+x,0)/a.length;
 
 /* ---------- estado e armazenamento ---------- */
-let S={entries:{},cfg:{obj:'perder',meta:null,ws:1,div:'epocas'}};
+let S={entries:{},del:{},cfgS:'',cfg:{obj:'perder',meta:null,ws:1,div:'epocas'}};
 let real=null;
 const ui={wd:null,n:8,rng:90,per:'mes',edit:null};
-function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.entries){S.entries=j.entries;Object.assign(S.cfg,j.cfg||{})}}catch(e){}}
-function persist(){if(real)return;try{localStorage.setItem(KEY,JSON.stringify(S));return true}catch(e){toast('Não foi possível salvar neste aparelho.');return false}}
+function load(){try{const j=JSON.parse(localStorage.getItem(KEY)||'null');if(j&&j.entries){S.entries=j.entries;S.del=j.del||{};S.cfgS=j.cfgS||'';Object.assign(S.cfg,j.cfg||{})}}catch(e){}prev=snap()}
+let prev=null;const snap=()=>JSON.parse(JSON.stringify({entries:S.entries,cfg:S.cfg}));
+function persist(){if(real)return;const now=new Date().toISOString();S.del=S.del||{};
+ // carimba o que mudou desde a última gravação, para a sincronização saber o que é mais novo
+ if(prev){for(const d in prev.entries)if(!S.entries[d])S.del[d]=now;
+  for(const d in S.entries){const e=S.entries[d],o=prev.entries[d];if(!o||JSON.stringify({...o,s:0})!==JSON.stringify({...e,s:0}))S.entries[d]={...e,s:now};delete S.del[d]}
+  if(JSON.stringify(prev.cfg)!==JSON.stringify(S.cfg))S.cfgS=now}
+ prev=snap();
+ try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('Não foi possível salvar neste aparelho.');return false}
+ schedSync();return true}
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
 /* ---------- objetivo: cor e mensagem ---------- */
@@ -437,7 +452,7 @@ $('#exp').addEventListener('click',async()=>{const txt=JSON.stringify({app:'meu-
  try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();mark()}catch(e){toast('Não foi possível exportar neste navegador.')}});
 $('#impBtn').addEventListener('click',()=>$('#imp').click());
 $('#imp').addEventListener('change',async()=>{const f=$('#imp').files[0];if(!f)return;
- try{const j=JSON.parse(await f.text());if(!j||typeof j.entries!=='object')throw 0;let c=0;const before={entries:{...S.entries},cfg:{...S.cfg}};
+ try{const j=JSON.parse(await f.text());if(!j||typeof j.entries!=='object')throw 0;let c=0;const before={entries:{...S.entries},del:{...S.del},cfgS:S.cfgS,cfg:{...S.cfg}};
   for(const[k,e]of Object.entries(j.entries)){if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&e&&isFinite(e.kg)&&e.kg>=20&&e.kg<=400){S.entries[k]={d:k,kg:Math.round(e.kg*10)/10,t:TURNO[e.t]?e.t:'manha',n:String(e.n||'').slice(0,140),s:String(e.s||'')};c++}}
   if(j.cfg)Object.assign(S.cfg,{obj:['perder','manter','ganhar'].includes(j.cfg.obj)?j.cfg.obj:S.cfg.obj,meta:isFinite(j.cfg.meta)&&j.cfg.meta!==null?+j.cfg.meta:null,ws:j.cfg.ws===0?0:1,div:j.cfg.div==='semanas'?'semanas':'epocas'});
   persist();render();toast(c+' registros restaurados.',()=>{S=before;persist();render()})}
@@ -445,7 +460,7 @@ $('#imp').addEventListener('change',async()=>{const f=$('#imp').files[0];if(!f)r
  $('#imp').value=''});
 
 /* ---------- exemplo ---------- */
-function startDemo(){real={entries:S.entries,cfg:{...S.cfg}};const ent={},t=dn(todayKey());let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+function startDemo(){real={...S,cfg:{...S.cfg}};const ent={},t=dn(todayKey());let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
  for(let i=420;i>=0;i--){if(rnd()<.12)continue;const n=t-i,w=wdOf(n),base=88-6.5*(420-i)/420+.9*Math.sin((420-i)/60),wk=w===1?.7:w===2?.4:w===0?.3:w===5?-.2:0,[,,dd]=ymd(n),ep=dd>21?.3:0;
   ent[kd(n)]={d:kd(n),kg:Math.round((base+wk+ep+(rnd()-.5)*.8)*10)/10,t:rnd()<.85?'manha':rnd()<.5?'tarde':'noite',n:'',s:''}}
  S={entries:ent,cfg:{...S.cfg,meta:S.cfg.meta??80}};ui.wd=null;render();window.scrollTo(0,0)}
@@ -456,6 +471,43 @@ $('#demoExit').addEventListener('click',stopDemo);
 let tt;function toast(m,undo){$('#toastMsg').textContent=m;const b=$('#toastBtn');b.hidden=!undo;b.onclick=()=>{undo();$('#toast').hidden=true};$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,undo?6000:3500)}
 
 window.addEventListener('hashchange',route);
+/* ---------- sincronização com GitHub ---------- */
+const GK=KEY+'.gh',FILE='pesos.json';let gh=null,syncT=null,syncing=false,again=false;
+try{gh=JSON.parse(localStorage.getItem(GK)||'null')}catch(e){}
+const b64e=t=>{const b=new TextEncoder().encode(t);let x='';for(let i=0;i<b.length;i+=8192)x+=String.fromCharCode(...b.subarray(i,i+8192));return btoa(x)};
+const b64d=c=>new TextDecoder().decode(Uint8Array.from(atob(c.replace(/\s/g,'')),ch=>ch.charCodeAt(0)));
+function ghInfo(t){$('#ghInfo').textContent=t;if(gh){gh.msg=t;try{localStorage.setItem(GK,JSON.stringify(gh))}catch(e){}}}
+function ghUI(){const on=!!gh;$('#ghOn').hidden=on;$('#ghNow').hidden=!on;$('#ghOff').hidden=!on;$('#ghTok').disabled=on;$('#ghRepo').disabled=on;
+ if(on){$('#ghRepo').value=gh.repo;$('#ghTok').value='••••••••';$('#ghInfo').textContent=gh.msg||'Conectado.'}
+ else{$('#ghTok').value='';if(!$('#ghRepo').value){const h=location.hostname;$('#ghRepo').value=h.endsWith('.github.io')?h.split('.')[0]+'/meu-peso-dados':''}$('#ghInfo').textContent='Desligada. Os dados ficam só neste aparelho.'}
+ $('#footTxt').textContent=on?'Os dados ficam neste aparelho e no seu GitHub.':'Os dados ficam salvos neste aparelho.'}
+async function api(method,body){const r=await fetch('https://api.github.com/repos/'+gh.repo+'/contents/'+FILE,{method,cache:'no-store',headers:{Authorization:'Bearer '+gh.tok,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28',...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+ if(r.status===404&&method==='GET')return{sha:null,data:null};
+ if(!r.ok){const e=new Error('http');e.status=r.status;throw e}
+ const j=await r.json();return method==='GET'?{sha:j.sha,data:JSON.parse(b64d(j.content))}:j}
+function merge(R){const out={entries:{},del:{}},rd=R.del||{},re=R.entries||{},ld=S.del||{};
+ for(const d of new Set([...Object.keys(S.entries),...Object.keys(ld),...Object.keys(re),...Object.keys(rd)])){
+  const c=[[S.entries[d]?.s||'',S.entries[d]],[ld[d]||'',null],[re[d]?.s||'',re[d]],[rd[d]||'',null]].filter(x=>x[0]||x[1]);
+  c.sort((a,b)=>a[0]<b[0]?1:a[0]>b[0]?-1:0);const w=c[0];if(w[1])out.entries[d]=w[1];else out.del[d]=w[0]}
+ const rc=(R.cfgS||'')>(S.cfgS||'');return{...out,cfg:rc?{...S.cfg,...R.cfg}:S.cfg,cfgS:rc?R.cfgS:S.cfgS}}
+async function sync(manual){if(!gh||real)return;if(syncing){again=true;return}syncing=true;ghInfo('Sincronizando…');
+ try{for(let k=0;k<3;k++){const{sha,data}=await api('GET');const m=merge(data||{});const out={app:'meu-peso',v:1,...m};
+   const changedLocal=JSON.stringify({e:m.entries,c:m.cfg})!==JSON.stringify({e:S.entries,c:S.cfg});
+   Object.assign(S,m);prev=snap();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}if(changedLocal)render();
+   const R=data||{};if(JSON.stringify({e:R.entries,d:R.del,c:R.cfg,s:R.cfgS})===JSON.stringify({e:m.entries,d:m.del,c:m.cfg,s:m.cfgS}))break;
+   try{await api('PUT',{message:'Atualiza pesos ('+Object.keys(m.entries).length+' registros)',content:b64e(JSON.stringify(out,null,1)),...(sha?{sha}:{})});break}
+   catch(e){if(e.status!==409&&e.status!==422)throw e}}
+  const t=new Date();ghInfo('Sincronizado às '+String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0')+' de '+brs(dn(todayKey()))+'.');if(manual)toast('Sincronizado com o GitHub.')}
+ catch(e){const st=e.status;ghInfo(st===401?'A chave não funciona mais (expirou ou foi apagada). Desconecte e conecte com uma chave nova.':st===403||st===404?'Sem acesso ao repositório. Confira o nome e se a chave tem permissão de leitura e escrita em Contents.':'Sem internet agora. Os dados estão salvos no aparelho e sobem na próxima vez.');if(manual||st)toast($('#ghInfo').textContent)}
+ finally{syncing=false;if(again){again=false;sync()}}}
+function schedSync(){if(!gh)return;clearTimeout(syncT);syncT=setTimeout(sync,1500)}
+$('#ghOn').addEventListener('click',async()=>{const repo=$('#ghRepo').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),tok=$('#ghTok').value.trim();
+ if(!/^[\w.-]+\/[\w.-]+$/.test(repo)){toast('Escreva o repositório como dono/nome.');return}if(tok.length<20){toast('Cole a chave de acesso completa.');return}
+ gh={repo,tok};try{localStorage.setItem(GK,JSON.stringify(gh))}catch(e){}ghUI();await sync(true);ghUI()});
+$('#ghNow').addEventListener('click',()=>sync(true));
+$('#ghOff').addEventListener('click',()=>{gh=null;try{localStorage.removeItem(GK)}catch(e){}ghUI();toast('Sincronização desligada. Os dados continuam neste aparelho e no GitHub.')});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')sync()});
+window.addEventListener('online',()=>sync());
 const dr=$('#drawer'),sc=$('#scrim');
 function openCfg(){renderCfg();sc.hidden=false;dr.removeAttribute('inert');dr.setAttribute('aria-hidden','false');$('#cfgBtn').setAttribute('aria-expanded','true');document.body.classList.add('lock');requestAnimationFrame(()=>{sc.classList.add('on');dr.classList.add('on')});setTimeout(()=>$('#dClose').focus(),300)}
 function closeCfg(){if(!dr.classList.contains('on'))return;sc.classList.remove('on');dr.classList.remove('on');dr.setAttribute('inert','');dr.setAttribute('aria-hidden','true');$('#cfgBtn').setAttribute('aria-expanded','false');document.body.classList.remove('lock');setTimeout(()=>{if(!dr.classList.contains('on'))sc.hidden=true},300);$('#cfgBtn').focus()}
@@ -463,7 +515,7 @@ $('#cfgBtn').addEventListener('click',openCfg);$('#dClose').addEventListener('cl
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeCfg()});
 let tx=null;dr.addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});dr.addEventListener('touchend',e=>{if(tx!=null&&e.changedTouches[0].clientX-tx>70)closeCfg();tx=null});
 if(location.hash==='#ajustes'){history.replaceState(null,'',location.pathname);openCfg()}
-load();resetForm();renderTop();route();renderCfg();
+load();resetForm();renderTop();route();renderCfg();ghUI();sync();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 if('serviceWorker'in navigator){let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl||!navigator.serviceWorker.controller)return;rl=true;location.reload()})}
 }
