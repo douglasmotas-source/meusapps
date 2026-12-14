@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.1.1';
+const VERSION = '1.1.2';
 const KEY = 'levelup.v1';
 
 /* ---------- utilidades ---------- */
@@ -667,7 +667,7 @@ function openProgram() {
     const draw = () => {
       const total = p.phases.reduce((a, f) => a + f.weeks, 0);
       let h = `<div class="card"><label class="f" style="margin-top:0" for="pn">Nome</label><input id="pn" value="${esc(p.name)}">
-        <div class="grid2"><div><label class="f" for="ps">Início</label><input type="date" id="ps" value="${p.start}"></div><div><label class="f" for="pc">Competição (opcional)</label><input type="date" id="pc" value="${p.competition || ''}"></div></div>
+        <div class="grid2"><div><label class="f" for="ps">Início</label><input type="date" id="ps" value="${p.start}"></div><div><label class="f" for="pc">Competição (opcional)</label><input type="date" id="pc" value="${p.competition || ''}"><div class="muted" style="font-size:12px;margin-top:4px">${p.competition ? '' : 'Toque para escolher'}</div></div></div>
         <p class="muted" style="margin:10px 0 0">${total} semanas no total. Com competição marcada, a última semana do programa é a semana da competição.</p></div>`;
       p.phases.forEach((f, i) => {
         h += `<div class="card"><div class="row"><b class="sp">${esc(f.name)}</b>${p.phases.length > 1 ? `<button class="btn g sm" data-delph="${i}">Remover fase</button>` : ''}</div>
@@ -706,7 +706,7 @@ function openNewProgram() {
       const ph = makePhases(weeks, comp);
       bd.innerHTML = `<div class="card"><label class="f" style="margin-top:0">Duração</label><div class="chips"><button class="chip ${weeks === 8 ? 'on' : ''}" data-w="8">8 semanas</button><button class="chip ${weeks === 12 ? 'on' : ''}" data-w="12">12 semanas</button></div>
         <label class="f">Fase competitiva</label><div class="chips"><button class="chip ${comp ? 'on' : ''}" data-c="1">Incluir</button><button class="chip ${!comp ? 'on' : ''}" data-c="0">Sem competitivo</button></div>
-        <div class="grid2"><div><label class="f" for="ns">Início</label><input type="date" id="ns" value="${start}"></div><div><label class="f" for="nc">Competição (opcional)</label><input type="date" id="nc" value="${compDate}"></div></div></div>
+        <div class="grid2"><div><label class="f" for="ns">Início</label><input type="date" id="ns" value="${start}"></div><div><label class="f" for="nc">Competição (opcional)</label><input type="date" id="nc" value="${compDate}"><div class="muted" style="font-size:12px;margin-top:4px">${compDate ? '' : 'Toque para escolher'}</div></div></div></div>
         <div class="card"><table class="t"><tr><th>Fase</th><th class="r">Semanas</th><th class="r">Objetivo</th></tr>${ph.map(f => `<tr><td>${f.name}</td><td class="r">${f.weeks}</td><td class="r">${f.goal}</td></tr>`).join('')}</table>
         <p class="muted" style="margin:8px 0 0">Total: ${ph.reduce((a, f) => a + f.weeks, 0)} semanas${compDate ? `, terminando na semana da competição (${fmtDate(compDate)})` : ''}.</p></div>
         <button class="btn o full" id="mk">Criar programa</button>`;

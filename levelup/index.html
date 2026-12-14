@@ -54,11 +54,14 @@ main{padding:16px 16px calc(var(--sab) + 110px)}
 .chip{min-height:40px;border:1px solid var(--g2);background:var(--w);border-radius:20px;padding:0 14px;font-size:14px;font-weight:500}
 .chip.on{background:var(--n0);border-color:var(--n0);color:var(--w)}
 input[type=text],input[type=number],input[type=date],input[type=search],select,input:not([type]){width:100%;min-height:46px;border:1px solid var(--g2);border-radius:12px;background:var(--w);padding:0 12px;font-size:16px}
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left;line-height:44px}
+input[type=date]::-webkit-date-and-time-value{text-align:left}
+.grid2>*,.grid3>*{min-width:0}
 label.f{display:block;font-size:13px;font-weight:600;color:var(--g3);margin:12px 0 6px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .empty{text-align:center;padding:30px 16px;color:var(--g3)}
-.veil{position:fixed;inset:0;z-index:20;background:rgba(27,42,74,.28);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:fade .2s ease-out both}
+.veil{position:fixed;top:-80px;right:0;bottom:-80px;left:0;z-index:20;background:rgba(27,42,74,.28);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:fade .2s ease-out both}
 .veil.out{animation:fadeo .18s ease-in both}
 .sheet{position:fixed;z-index:21;left:10px;right:10px;top:calc(var(--sat) + 24px);bottom:calc(var(--sab) + 10px);max-width:560px;margin:0 auto;background:var(--g0);border-radius:28px;box-shadow:0 24px 60px rgba(27,42,74,.35);display:flex;flex-direction:column;overflow:hidden;animation:grow .28s var(--ease) both}
 .sheet.out{animation:shrink .2s ease-in both}
