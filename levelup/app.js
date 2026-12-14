@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.1.8';
+const VERSION = '1.1.7';
 const KEY = 'levelup.v1';
 
 /* ---------- utilidades ---------- */
@@ -502,14 +502,13 @@ function renderTreinar(m, ctx) {
   const row = w => `<button class="it" data-w="${w.id}"><div class="sp"><div style="font-weight:600">${fmtDate(w.date)}</div><div class="muted">${w.entries.map(e => exById(e.ex)?.name).filter(Boolean).slice(0, 3).join(', ')}${w.entries.length > 3 ? '…' : ''}</div></div>${w.planned ? '<span class="pill">Planejado</span>' : `<span class="pill">${w.entries.filter(e => e.sets.length).length}</span>`}</button>`;
   const pl = S.workouts.filter(w => w.planned).sort((a, b) => a.date < b.date ? -1 : 1);
   if (pl.length) h += `<div class="lbl">Planejados</div><div class="card list" style="padding:4px 14px">${pl.map(row).join('')}</div>`;
-  const done = S.workouts.filter(w => !w.planned);
-  const lastW = done.sort((a, b) => a.date < b.date ? 1 : -1)[0];
-  h += `<div class="lbl lblrow"><span>Último treino</span>${done.length > 1 ? `<button class="lnk" id="seehist">Ver histórico (${done.length})</button>` : ''}</div>`;
-  h += lastW ? `<div class="card list" style="padding:4px 14px">${row(lastW)}</div>` : `<div class="card empty">Seus treinos vão aparecer aqui. As comparações ficam melhores com o tempo.</div>`;
+  const ws = S.workouts.filter(w => !w.planned).sort((a, b) => a.date < b.date ? 1 : -1).slice(0, 5);
+  h += `<div class="lbl">Últimos treinos</div>`;
+  h += ws.length ? `<div class="card list" style="padding:4px 14px">${ws.map(row).join('')}</div>` : `<div class="card empty">Seus treinos vão aparecer aqui. As comparações ficam melhores com o tempo.</div>`;
+  h += `<p class="foot">Arraste da borda direita para abrir os ajustes · v${VERSION}</p>`;
   m.innerHTML = h;
   const b = document.createElement('button'); b.className = 'btn o cta'; b.textContent = 'Adicionar treino'; b.onclick = () => openWorkout(null); document.body.append(b);
   m.querySelectorAll('[data-w]').forEach(el => el.onclick = () => openWorkout(S.workouts.find(w => w.id === el.dataset.w)));
-  const sh = m.querySelector('#seehist'); if (sh) sh.onclick = () => document.querySelector('.tabs [data-tab=historico]').click();
   const mc = m.querySelector('#modecard'); if (mc) mc.onclick = () => mc.dataset.mode === 'free' ? openFree() : openProgram();
 }
 function renderHistorico(m) {
@@ -639,7 +638,8 @@ let veilD = null;
 function drawDrawer() {
   const p = activeProgram();
   drawer.innerHTML = `<h2>Ajustes</h2>
-    <button class="m" data-a="mode">Modo de treino <span>${p ? esc(p.name) : 'Modo livre'}</span></button>
+    <button class="m" data-a="prog">Programa <span>${p ? esc(p.name) : 'nenhum'}</span></button>
+    <button class="m" data-a="free">Modo livre <span>${esc(S.freeGoal || '')}</span></button>
     <button class="m" data-a="tpl">Fichas <span>${S.templates.length}</span></button>
     <button class="m" data-a="ex">Exercícios <span>${S.exercises.length}</span></button>
     <button class="m" data-a="bk">Backup <span>${S.workouts.length} treinos</span></button>
@@ -657,7 +657,8 @@ function closeDrawer() {
 drawer.addEventListener('click', e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a;
-  if (a === 'mode') activeProgram() ? openProgram() : openFree();
+  if (a === 'prog') openProgram();
+  if (a === 'free') openFree();
   if (a === 'tpl') openTemplates();
   if (a === 'ex') openExercises();
   if (a === 'bk') openBackup();
