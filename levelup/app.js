@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.1.9';
+const VERSION = '1.2.0';
 const KEY = 'levelup.v1';
 
 /* ---------- utilidades ---------- */
@@ -230,6 +230,34 @@ function openMenu(x, y, title, items) {
   veil.addEventListener('click', close);
   m.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; close(); items[+b.dataset.i].act(); });
 }
+function openInfo(x, y, title, html) {
+  const veil = document.createElement('div'); veil.className = 'veil'; veil.style.zIndex = 30;
+  const m = document.createElement('div'); m.className = 'infopop'; m.setAttribute('role', 'dialog'); m.setAttribute('aria-label', title);
+  m.innerHTML = `<h3>${esc(title)}</h3>${html}<button class="btn full" type="button">Entendi</button>`;
+  document.body.append(veil, m);
+  const w = m.offsetWidth, h = m.offsetHeight;
+  const left = (innerWidth - w) / 2, top = Math.min(Math.max(y - h / 2, 16), innerHeight - h - 16);
+  m.style.left = left + 'px'; m.style.top = top + 'px'; m.style.transformOrigin = `${x - left}px ${y - top}px`;
+  const close = () => { veil.classList.add('out'); m.style.animation = 'shrink .18s ease-in both'; setTimeout(() => { veil.remove(); m.remove(); }, 180); };
+  veil.addEventListener('click', close); m.querySelector('button').addEventListener('click', close);
+}
+const INFO = {
+  rpe: ['Esforço (RPE)', `<p>RPE é a <b>percepção de esforço</b>: uma nota de 6 a 10 para o quanto a série foi pesada, contando quantas repetições ainda sobravam.</p>
+    <div class="rpetab">
+      <div><b>10</b><span>No limite, não saía mais nenhuma</span></div>
+      <div><b>9</b><span>Ainda saía 1 repetição</span></div>
+      <div><b>8</b><span>Ainda saíam 2</span></div>
+      <div><b>7</b><span>Ainda saíam 3</span></div>
+      <div><b>6</b><span>Ainda saíam 4 ou mais</span></div>
+    </div>
+    <p class="muted">Opcional. Ajuda a comparar dias com a mesma carga, mas um bem mais difícil que o outro.</p>`],
+};
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-info]'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const r = b.getBoundingClientRect(); const [t, h] = INFO[b.dataset.info];
+  openInfo(r.left + r.width / 2, r.top + r.height / 2, t, h);
+}, true);
 function longPress(el, cb) {
   let t = null, sx = 0, sy = 0;
   const cancel = () => { clearTimeout(t); t = null; };
@@ -347,7 +375,7 @@ function openWorkout(existing) {
       <div class="sets"><div class="sethd"><span>#</span><span>${isLoad ? unitTxt(ex) : ''}</span><span>${ex.measure === 'time' ? 'segundos' : 'reps'}</span><span></span></div>
       ${en.sets.map((s, j) => `<div class="set"><span class="n">${j + 1}</span>${isLoad ? `<input inputmode="decimal" data-f="load" data-i="${i}" data-j="${j}" value="${s.load ?? ''}" aria-label="Carga da série ${j + 1}">` : '<span></span>'}<input inputmode="numeric" data-f="reps" data-i="${i}" data-j="${j}" value="${s.reps ?? ''}" aria-label="Repetições da série ${j + 1}"><button class="rm" data-rm="${i}.${j}" aria-label="Remover série">−</button></div>`).join('')}
       <button class="addset" data-add="${i}">+ série</button>
-      <div class="row" style="margin-top:8px"><span class="muted sp">Esforço (opcional)</span><select data-rpe="${i}" style="width:120px;min-height:38px" aria-label="Esforço">${['', '6', '7', '8', '9', '10'].map(v => `<option value="${v}" ${String(en.rpe ?? '') === v ? 'selected' : ''}>${v ? 'RPE ' + v : '—'}</option>`).join('')}</select></div>
+      <div class="row" style="margin-top:8px"><span class="muted sp lblinfo">Esforço (opcional)<button type="button" class="info" data-info="rpe" aria-label="O que é RPE?">i</button></span><select data-rpe="${i}" style="width:120px;min-height:38px" aria-label="Esforço">${['', '6', '7', '8', '9', '10'].map(v => `<option value="${v}" ${String(en.rpe ?? '') === v ? 'selected' : ''}>${v ? 'RPE ' + v : '—'}</option>`).join('')}</select></div>
       <button class="addset" data-clear="${i}" style="border-style:solid">Recolher sem registrar</button></div>`;
   }
   function entryHtml(en, i) {
