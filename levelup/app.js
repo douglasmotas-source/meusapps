@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const KEY = 'levelup.v1';
 
 /* ---------- utilidades ---------- */
@@ -826,7 +826,7 @@ function slideIn(el, cls) { el.classList.remove('sl-r', 'sl-l'); void el.offsetW
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   if (b.dataset.tab === tab) return;
   const cls = TABS.indexOf(b.dataset.tab) > TABS.indexOf(tab) ? 'sl-r' : 'sl-l';
-  tab = b.dataset.tab; render(); scrollTo(0, 0);
+  tab = b.dataset.tab; render(); $('#main').scrollTop = 0;
   slideIn($('#title'), cls); slideIn($('#main'), cls);
   const cta = document.querySelector('.cta'); if (cta) slideIn(cta, 'sl-up');
 });
