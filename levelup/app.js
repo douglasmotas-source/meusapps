@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.1.3';
+const VERSION = '1.1.4';
 const KEY = 'levelup.v1';
 
 /* ---------- utilidades ---------- */
@@ -646,7 +646,16 @@ drawer.addEventListener('click', e => {
   drawer.addEventListener('pointerup', e => { if (dsx != null && e.clientX - dsx > 70) closeDrawer(); dsx = null; });
 })();
 $('#gear').onclick = openDrawer;
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { if (b.dataset.tab === 'ajustes') return openDrawer(); tab = b.dataset.tab; render(); scrollTo(0, 0); });
+const TABS = ['treinar', 'historico', 'evolucao'];
+function slideIn(el, cls) { el.classList.remove('sl-r', 'sl-l'); void el.offsetWidth; el.classList.add(cls); el.addEventListener('animationend', () => el.classList.remove(cls), { once: true }); }
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
+  if (b.dataset.tab === 'ajustes') return openDrawer();
+  if (b.dataset.tab === tab) return;
+  const cls = TABS.indexOf(b.dataset.tab) > TABS.indexOf(tab) ? 'sl-r' : 'sl-l';
+  tab = b.dataset.tab; render(); scrollTo(0, 0);
+  slideIn($('#title'), cls); slideIn($('#main'), cls);
+  const cta = document.querySelector('.cta'); if (cta) slideIn(cta, 'sl-up');
+});
 
 /* ---------- programa ---------- */
 const DEFAULT_PHASES = { 8: [3, 3, 2], 12: [5, 4, 3] };
