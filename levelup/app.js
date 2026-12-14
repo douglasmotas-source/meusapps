@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.1.7';
+const VERSION = '1.1.9';
 const KEY = 'levelup.v1';
 
 /* ---------- utilidades ---------- */
@@ -677,7 +677,6 @@ $('#gear').onclick = openDrawer;
 const TABS = ['treinar', 'historico', 'evolucao'];
 function slideIn(el, cls) { el.classList.remove('sl-r', 'sl-l'); void el.offsetWidth; el.classList.add(cls); el.addEventListener('animationend', () => el.classList.remove(cls), { once: true }); }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
-  if (b.dataset.tab === 'programa') return openProgram();
   if (b.dataset.tab === tab) return;
   const cls = TABS.indexOf(b.dataset.tab) > TABS.indexOf(tab) ? 'sl-r' : 'sl-l';
   tab = b.dataset.tab; render(); scrollTo(0, 0);
