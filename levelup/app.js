@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.3.1';
+const VERSION = '1.3.2';
 const KEY = 'levelup.v1';
 
 /* ---------- utilidades ---------- */
@@ -68,6 +68,12 @@ function load() {
 }
 function save() { localStorage.setItem(KEY, JSON.stringify(S)); }
 load();
+/* iOS 26: no app da Tela de Início o 100dvh pode ficar mais curto que a janela; usa a altura real da janela */
+function fitHeight() {
+  const h = Math.max(innerHeight, document.documentElement.clientHeight);
+  document.documentElement.style.setProperty('--apph', h + 'px');
+}
+fitHeight(); addEventListener('resize', fitHeight); addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
 
 const exById = id => S.exercises.find(x => x.id === id);
 const tplById = id => S.templates.find(x => x.id === id);
@@ -791,7 +797,7 @@ function drawDrawer() {
     <button class="m" data-a="tpl">Fichas <span>${S.templates.length}</span></button>
     <button class="m" data-a="ex">Exercícios <span>${S.exercises.length}</span></button>
     <button class="m" data-a="bk">Backup <span>${S.workouts.length} treinos</span></button>
-    <p class="foot">LevelUp v${VERSION} · dados só neste aparelho</p>`;
+    <p class="foot">LevelUp v${VERSION} · dados só neste aparelho<br><span style="opacity:.6">tela ${screen.height} · janela ${innerHeight} · app ${Math.round(document.body.getBoundingClientRect().height)}</span></p>`;
 }
 function openDrawer() {
   drawDrawer();
