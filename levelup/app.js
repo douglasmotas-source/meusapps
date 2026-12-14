@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.1.2';
+const VERSION = '1.1.3';
 const KEY = 'levelup.v1';
 
 /* ---------- utilidades ---------- */
