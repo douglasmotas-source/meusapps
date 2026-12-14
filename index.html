@@ -28,7 +28,16 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",sys
 .wrap{max-width:1100px;margin:0 auto}
 header.band{background:var(--em);color:#fff;padding-top:max(20px,env(safe-area-inset-top,0px))}
 .hd{display:flex;align-items:center;justify-content:space-between;gap:12px}
-#cfgBtn{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;border-radius:14px;background:rgba(0,0,0,.16)}
+#cfgBtn{flex:none;display:flex;align-items:center;justify-content:center;width:48px;height:48px;padding:0;border-radius:14px;background:rgba(0,0,0,.16)}
+#scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;opacity:0;transition:opacity .25s}
+#scrim.on{opacity:1}#scrim[hidden]{display:none}
+#drawer{position:fixed;top:0;right:0;bottom:0;width:min(420px,90vw);z-index:31;background:var(--bg);color:var(--ink);transform:translateX(100%);transition:transform .28s cubic-bezier(.2,.8,.2,1);display:flex;flex-direction:column;box-shadow:-12px 0 32px rgba(0,0,0,.25);visibility:hidden}
+#drawer.on{transform:none;visibility:visible}
+.dhead{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--em);color:#fff;padding:max(14px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 14px 18px}
+.dhead h2{margin:0}
+#dClose{background:rgba(0,0,0,.16);color:#fff;width:44px;padding:0;font-size:20px}
+.dbody{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:16px max(16px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) 18px;flex:1}
+body.lock{overflow:hidden}
 #cfgBtn:active{background:rgba(0,0,0,.3)}
 h1{font-size:clamp(30px,6vw,46px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.01em}
 h2{font-size:clamp(24px,4vw,32px);line-height:1.1;margin:0 0 6px;font-weight:800}
@@ -53,6 +62,7 @@ input[type=date]{-webkit-appearance:none;appearance:none;width:100%;max-width:10
 input[type=date]::-webkit-date-and-time-value{text-align:left}
 input::placeholder{color:var(--mut);opacity:.6}
 label{display:block;font-size:14px;color:var(--mut);font-weight:600}
+[hidden]{display:none!important}
 input,select,textarea{display:block;width:100%;margin-top:4px;font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px}
 input#peso{font-size:28px;font-weight:800;padding:8px 12px}
 input:focus,select:focus,button:focus-visible,a:focus-visible{outline:3px solid #ff5d8a;outline-offset:1px}
@@ -124,7 +134,7 @@ footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
 <div id="demo" class="demo" hidden><span>Você está vendo dados de exemplo. Nada aqui é salvo.</span><button id="demoExit" type="button">Sair do exemplo</button></div>
 <header class="band">
  <div class="wrap">
-  <div class="hd"><h1>Meu peso</h1><a href="#ajustes" id="cfgBtn" aria-label="Ajustes" title="Ajustes"><svg viewBox="0 0 100 100" width="30" height="30" aria-hidden="true"><rect x="8" y="10" width="84" height="84" rx="17" fill="#fff"/><rect x="23" y="23" width="54" height="27" rx="9" fill="#ffd6e0"/><path d="M30 50a20 20 0 0 1 40 0z" fill="#ffd6e0"/><line x1="50" y1="48" x2="58" y2="36" stroke="#0b0b0b" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="48" r="4" fill="#0b0b0b"/><rect x="29" y="72" width="42" height="7" rx="3.5" fill="#00a86b"/></svg></a></div>
+  <div class="hd"><h1>Meu peso</h1><button type="button" id="cfgBtn" aria-label="Abrir ajustes" aria-expanded="false" aria-controls="drawer" title="Ajustes"><svg viewBox="0 0 100 100" width="30" height="30" aria-hidden="true"><rect x="8" y="10" width="84" height="84" rx="17" fill="#fff"/><rect x="23" y="23" width="54" height="27" rx="9" fill="#ffd6e0"/><path d="M30 50a20 20 0 0 1 40 0z" fill="#ffd6e0"/><line x1="50" y1="48" x2="58" y2="36" stroke="#0b0b0b" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="48" r="4" fill="#0b0b0b"/><rect x="29" y="72" width="42" height="7" rx="3.5" fill="#00a86b"/></svg></button></div>
   <div class="hero">
    <div id="top"></div>
    <form class="card" id="form" autocomplete="off">
@@ -142,7 +152,7 @@ footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
  </div>
 </header>
 <nav aria-label="Seções"><div class="scroll" id="tabs">
- <a href="#semana">Dia da semana</a><a href="#evolucao">Evolução</a><a href="#medias">Médias</a><a href="#mes">Épocas do mês</a><a href="#ano">Ano a ano</a><a href="#historico">Histórico</a><a href="#ajustes">Ajustes</a>
+ <a href="#semana">Dia da semana</a><a href="#evolucao">Evolução</a><a href="#medias">Médias</a><a href="#mes">Épocas do mês</a><a href="#ano">Ano a ano</a><a href="#historico">Histórico</a>
 </div></nav>
 <main class="band"><div class="wrap">
  <section id="v-semana">
@@ -182,8 +192,12 @@ footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
   <label for="busca" style="max-width:320px">Buscar por data<input id="busca" placeholder="Ex.: 12/2026 ou 14/12"></label>
   <div id="histOut" style="margin-top:12px"></div>
  </section>
- <section id="v-ajustes" hidden>
-  <h2>Ajustes</h2>
+</div></main>
+<footer class="band"><div class="wrap" id="foot">Os dados ficam salvos neste aparelho. Versão 5.</div></footer>
+<div id="scrim" hidden></div>
+<aside id="drawer" role="dialog" aria-modal="true" aria-labelledby="dTitle" aria-hidden="true" inert>
+ <div class="dhead"><h2 id="dTitle">Ajustes</h2><button type="button" id="dClose" aria-label="Fechar ajustes">✕</button></div>
+ <div class="dbody">
   <fieldset><legend>Objetivo</legend>
    <label class="opt"><input type="radio" name="obj" value="perder">Perder peso</label>
    <label class="opt"><input type="radio" name="obj" value="manter">Manter peso (variação de até 0,5 kg conta como boa)</label>
@@ -201,9 +215,8 @@ footer{color:var(--mut);font-size:13px;border-top:1px solid var(--line)}
    <div class="chips"><button type="button" id="exp">Exportar cópia</button><label class="opt" style="display:inline-flex"><button type="button" id="impBtn">Restaurar cópia</button></label><input type="file" id="imp" accept=".json,application/json" hidden></div>
    <p class="hint" id="bkInfo"></p>
   </fieldset>
- </section>
-</div></main>
-<footer class="band"><div class="wrap" id="foot">Os dados ficam salvos neste aparelho. Versão 4.</div></footer>
+ </div>
+</aside>
 <div id="toast" hidden role="status"><span id="toastMsg"></span><button type="button" id="toastBtn">Desfazer</button></div>
 <script>
 {
@@ -383,14 +396,14 @@ function renderCfg(){document.querySelectorAll('[name=obj]').forEach(r=>r.checke
  const lb=localStorage.getItem(KEY+'.bk');$('#bkInfo').textContent=lb?'Última cópia exportada em '+lb+'.':'Nenhuma cópia exportada ainda.'}
 
 /* ---------- navegação ---------- */
-const VIEWS=['semana','evolucao','medias','mes','ano','historico','ajustes'];
+const VIEWS=['semana','evolucao','medias','mes','ano','historico'];
 function route(){const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'semana';
  for(const x of VIEWS)$('#v-'+x).hidden=x!==v;
  document.querySelectorAll('#tabs a').forEach(a=>a.getAttribute('href')==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'));
  renderView(v)}
 function renderView(v){v=v||(VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'semana');
- ({semana:renderWd,evolucao:renderEvo,medias:renderPer,mes:renderMes,ano:renderAno,historico:renderHist,ajustes:renderCfg})[v]()}
-function render(){renderTop();renderView();$('#demo').hidden=!real}
+ ({semana:renderWd,evolucao:renderEvo,medias:renderPer,mes:renderMes,ano:renderAno,historico:renderHist})[v]()}
+function render(){renderTop();renderView();renderCfg();$('#demo').hidden=!real}
 
 /* ---------- formulário ---------- */
 function resetForm(){$('#peso').value='';$('#data').value=todayKey();$('#data').max=todayKey();$('#turno').value=turnoNow();$('#nota').value='';ui.edit=null;$('#formTitle').textContent='Registrar peso';$('#salvar').textContent='Salvar'}
@@ -441,9 +454,15 @@ $('#demoExit').addEventListener('click',stopDemo);
 /* ---------- aviso ---------- */
 let tt;function toast(m,undo){$('#toastMsg').textContent=m;const b=$('#toastBtn');b.hidden=!undo;b.onclick=()=>{undo();$('#toast').hidden=true};$('#toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('#toast').hidden=true,undo?6000:3500)}
 
-window.addEventListener('hashchange',()=>{route();if(location.hash==='#ajustes')$('#v-ajustes').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})});
-$('#cfgBtn').addEventListener('click',ev=>{if(location.hash==='#ajustes'){ev.preventDefault();$('#v-ajustes').scrollIntoView({behavior:'smooth'})}});
-load();resetForm();renderTop();route();
+window.addEventListener('hashchange',route);
+const dr=$('#drawer'),sc=$('#scrim');
+function openCfg(){renderCfg();sc.hidden=false;dr.removeAttribute('inert');dr.setAttribute('aria-hidden','false');$('#cfgBtn').setAttribute('aria-expanded','true');document.body.classList.add('lock');requestAnimationFrame(()=>{sc.classList.add('on');dr.classList.add('on')});setTimeout(()=>$('#dClose').focus(),300)}
+function closeCfg(){if(!dr.classList.contains('on'))return;sc.classList.remove('on');dr.classList.remove('on');dr.setAttribute('inert','');dr.setAttribute('aria-hidden','true');$('#cfgBtn').setAttribute('aria-expanded','false');document.body.classList.remove('lock');setTimeout(()=>{if(!dr.classList.contains('on'))sc.hidden=true},300);$('#cfgBtn').focus()}
+$('#cfgBtn').addEventListener('click',openCfg);$('#dClose').addEventListener('click',closeCfg);sc.addEventListener('click',closeCfg);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeCfg()});
+let tx=null;dr.addEventListener('touchstart',e=>{tx=e.touches[0].clientX},{passive:true});dr.addEventListener('touchend',e=>{if(tx!=null&&e.changedTouches[0].clientX-tx>70)closeCfg();tx=null});
+if(location.hash==='#ajustes'){history.replaceState(null,'',location.pathname);openCfg()}
+load();resetForm();renderTop();route();renderCfg();
 if('serviceWorker'in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
 if('serviceWorker'in navigator){let rl=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(rl||!navigator.serviceWorker.controller)return;rl=true;location.reload()})}
 }
