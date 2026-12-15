@@ -29,15 +29,16 @@ button,input{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-user-select:none;user-select:none}
 svg{display:block}
 /* layout em coluna: topo fixo no fluxo, só o main rola (sem position:fixed) */
-.top{flex:none;background:var(--m);color:var(--w);padding:calc(var(--sat) + 12px) 18px 18px}
+.top{flex:none;background:var(--m);color:var(--w);padding:calc(var(--sat) + 8px) 18px 12px}
 .top .head{display:flex;align-items:center;gap:12px}
-.top .pig{width:56px;height:56px;border-radius:16px;overflow:hidden;flex:none;box-shadow:0 4px 12px rgba(0,0,0,.15)}
-.top h1{flex:1;margin:0;font-size:26px;font-weight:900;letter-spacing:-.01em}
+.top .pig img{width:100%;height:100%}
+.top .pig{width:44px;height:44px;border-radius:13px;overflow:hidden;flex:none;box-shadow:0 4px 12px rgba(0,0,0,.15)}
+.top h1{flex:1;margin:0;font-size:21px;font-weight:900;letter-spacing:-.01em;line-height:1.2;min-width:0}
 .iconbtn{width:48px;height:48px;border:0;border-radius:14px;background:rgba(255,255,255,.16);color:var(--w);display:grid;place-items:center;flex:none}
 .iconbtn svg{width:24px;height:24px}
-.saldo{margin-top:16px;text-align:center}
-.saldo .k{font-size:16px;opacity:.85}
-.saldo .v{font-size:48px;font-weight:900;line-height:1.1;letter-spacing:-.02em;text-shadow:0 3px 6px rgba(0,0,0,.15)}
+.saldo{margin-top:6px;text-align:center}
+.saldo .k{font-size:14px;opacity:.85}
+.saldo .v{font-size:40px;font-weight:900;line-height:1.1;letter-spacing:-.02em;text-shadow:0 3px 6px rgba(0,0,0,.15)}
 .saldo .v.bump{animation:bump .5s var(--ease)}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
 .big{border:0;border-radius:22px;min-height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:21px;font-weight:900;color:var(--w);box-shadow:0 6px 0 rgba(0,0,0,.18)}
@@ -90,10 +91,9 @@ main{background:var(--m);flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;o
 .tip{text-align:center;color:var(--tx2);font-size:14px;margin:4px 0 22px}
 .ttl{flex:1;min-width:0}
 .ttl h1{flex:none}
-.quem{display:inline-flex;align-items:center;gap:6px;border:0;background:rgba(255,255,255,.14);color:var(--w);border-radius:999px;padding:3px 12px 3px 10px;margin-top:4px;font-size:15px;font-weight:800;max-width:100%}
-.quem:empty{display:none}
+.quem{display:inline-flex;align-items:center;gap:8px;border:0;background:none;color:var(--w);padding:4px 0;margin:0;font:inherit;max-width:100%;text-align:left;cursor:pointer}
 .quem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.quem svg{width:12px;height:12px;flex:none;opacity:.85}
+.quem svg{width:14px;height:14px;flex:none;opacity:.85}
 .dot{width:9px;height:9px;border-radius:50%;flex:none;background:#A9C4BC}
 .dot.ok{background:#8FF0C8;box-shadow:0 0 0 3px rgba(143,240,200,.25)}
 .dot.pend{background:#FFD36E}
@@ -226,7 +226,7 @@ input.t.err{border-color:var(--p);animation:shake .42s ease-in-out}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes fadeo{to{opacity:0}}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
-@media (min-width:700px){.top{padding-left:28px;padding-right:28px}.saldo .v{font-size:60px}.big{min-height:118px;font-size:24px}}
+@media (min-width:700px){.top{padding-left:28px;padding-right:28px}.top .pig{width:56px;height:56px;border-radius:16px}.top h1{font-size:26px}.saldo .v{font-size:60px}.big{min-height:118px;font-size:24px}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:1ms!important;transition-duration:1ms!important}}
 </style>
 </head>
@@ -234,7 +234,7 @@ input.t.err{border-color:var(--p);animation:shake .42s ease-in-out}
 <header class="top">
   <div class="wrap head">
     <button class="pig" id="pig" type="button" aria-label="Cofrinhos"></button>
-    <div class="ttl"><h1>Meu Cofrinho</h1><button class="quem" id="quem" type="button"></button></div>
+    <div class="ttl"><h1><button class="quem" id="quem" type="button">Meu Cofrinho</button></h1></div>
   </div>
   <div class="wrap saldo">
     <div class="k">Dinheiro no cofrinho</div>

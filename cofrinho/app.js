@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 const KEY = 'cofrinho-v1';      /* formato antigo (um cofrinho só), mantido como estava */
 const KEY2 = 'cofrinho-v2';     /* vários cofrinhos, alguns sincronizados */
 
@@ -343,8 +343,9 @@ function render(o = {}) {
 let estadoNuvem = '';   /* ok | pend | off | err */
 function renderTopo() {
   const el = document.getElementById('quem');
-  if (!S) { el.innerHTML = ''; return; }
-  const nome = S.name || 'Meu cofrinho';
+  if (!S) { el.textContent = 'Meu Cofrinho'; document.title = 'Cofrinho'; return; }
+  const nome = S.name ? `Cofrinho de ${S.name}` : 'Meu Cofrinho';
+  document.title = nome;
   const dica = { ok: 'Sincronizado', pend: 'Enviando…', off: 'Sem internet: envia depois', err: 'Sincronização pausada' }[estadoNuvem] || '';
   el.innerHTML = `${S.sync ? `<i class="dot ${estadoNuvem || 'off'}" title="${dica}"></i>` : ''}<span>${esc(nome)}</span>${DB.dev.kid ? '' : '<svg viewBox="0 0 12 12"><path d="M3 4.5 6 7.5 9 4.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'}`;
   el.setAttribute('aria-label', `${nome}${dica ? ', ' + dica : ''}`);
