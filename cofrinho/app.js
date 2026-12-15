@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.0.3';
+const VERSION = '1.0.4';
 const KEY = 'cofrinho-v1';
 
 /* ---------- desenhos (sem emoji) ---------- */
@@ -275,7 +275,7 @@ function render(o = {}) {
   const metas = [...S.metas].sort((a, b) => PRAZOS[a.prazo].ordem - PRAZOS[b.prazo].ordem || a.criada - b.criada);
   const movs = [...S.movs].reverse();
   document.getElementById('conteudo').innerHTML = `
-    <div class="sec">${ICON.metas}<h2>Minhas metas</h2></div>
+    <section class="panel"><div class="sec">${ICON.metas}<h2>Minhas metas</h2></div>
     ${metas.length ? '' : '<div class="empty">Você ainda não tem metas. Toque em Nova meta e escolha algo que você quer comprar!</div>'}
     ${metas.map(m => {
       const p = pct(m), falta = Math.max(0, m.valor - Math.max(0, s));
@@ -286,15 +286,15 @@ function render(o = {}) {
       </button>`;
     }).join('')}
     <button class="add" id="novaMeta">${ICON.plus} Nova meta</button>
-    ${metas.length ? '<div class="tip">Toque em uma meta para mudar ou excluir.</div>' : '<div style="height:22px"></div>'}
-    <div class="sec">${ICON.hist}<h2>Histórico<small class="muted">tudo o que aconteceu até aqui</small></h2></div>
+    ${metas.length ? '<div class="tip">Toque em uma meta para mudar ou excluir.</div>' : '<div style="height:12px"></div>'}</section>
+    <section class="panel"><div class="sec">${ICON.hist}<h2>Histórico<small class="muted">tudo o que aconteceu até aqui</small></h2></div>
     <div class="card hist">${movs.length ? movs.map(m => `
       <div class="it${o.novo === m.id ? ' pop' : ''}" data-mov="${m.id}">
         <div class="ic ${m.tipo}">${ICON[m.tipo]}</div>
         <div class="tx"><div class="d">${esc(m.desc || (m.tipo === 'in' ? 'Dinheiro guardado' : 'Gasto'))}</div><div class="dt">${dataBR(m.ts)}</div></div>
         <div class="v ${m.tipo}">${m.tipo === 'in' ? '+' : '−'} ${brl(m.v)}</div>
       </div>`).join('') : '<div class="empty">Ainda não tem nada aqui. Que tal guardar o primeiro dinheiro?</div>'}</div>
-    ${movs.length ? '<div class="tip">Errou? Segure o dedo em cima do item para apagar.</div>' : ''}
+    ${movs.length ? '<div class="tip">Errou? Segure o dedo em cima do item para apagar.</div>' : '<div style="height:8px"></div>'}</section>
     <div class="foot">Cofrinho ${VERSION}</div>`;
   document.getElementById('novaMeta').onclick = () => dialogoMeta();
   document.querySelectorAll('[data-meta]').forEach(b => b.onclick = () => dialogoMeta(S.metas.find(m => m.id === b.dataset.meta)));
