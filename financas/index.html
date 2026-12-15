@@ -124,6 +124,11 @@ p.pad{margin:10px 0}
 .fl .fdl{font-size:18px;font-weight:600}
 .fl input[type=date]{text-align:right;font-weight:500;line-height:60px}
 .fh{margin:10px 16px 0;font-size:13px}
+.fl.sw{cursor:pointer}.fl.sw .fdl{flex:1}.fl.sw input{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px}
+.tg{width:50px;height:30px;border-radius:15px;background:#D5D5DA;position:relative;transition:background .15s;flex:none}
+.tg::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:12px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+.fl.sw input:checked+.tg{background:var(--cc)}.fl.sw input:checked+.tg::after{transform:translateX(20px)}
+.fl.cards{gap:8px;flex-wrap:wrap;padding:10px 16px;min-height:0}.fl.cards .chip.on{background:var(--cc);border-color:var(--cc)}
 .btn{min-height:52px;border:0;border-radius:26px;padding:0 20px;font-weight:700;background:var(--ink);color:#fff;font-size:16px}
 .btn.ok{background:var(--ink)}
 .btn.g{background:var(--bg2);color:var(--ink)}
