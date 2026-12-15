@@ -433,9 +433,14 @@ function gradeMes(mes) {
       bal -= dias[j].net || 0;
     }
   }
+  /* "sem o cartão": saldo menos as faturas que ainda vão vencer (compras já feitas no cartão) */
+  if (SB) {
+    const fat = movimentos(SB, somaMes(mes, 3)).ev.filter(e => e.k === 'fatura');
+    for (const x of dias) if (x.bal != null) x.livre = x.bal + fat.filter(e => e.data > x.d).reduce((a, e) => a + e.v, 0);
+  }
   return { dias, P, H };
 }
-let FILTRO_G = 'todas';
+let FILTRO_G = 'todas', MODO_S = localStorage.getItem('financas-modo-saldo') || 'conta';
 function renderSaldos() {
   const hoje = hojeISO(), mes = MES, G = gradeMes(mes), H = G.H;
   let h = '';
@@ -446,10 +451,10 @@ function renderSaldos() {
   }
   const FIL = [['todas', 'todas'], ['en', 'entradas'], ['sa', 'saídas'], ['di', 'diários'], ['ec', 'economias'], ['cc', 'cartão']];
   const ks = FILTRO_G === 'todas' ? ['en', 'sa', 'di', 'ec', 'cc'] : [FILTRO_G];
-  h += `<div class="gh"><span>dia</span><label class="fsel">${P('<circle cx="6" cy="8" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="18" cy="8" r="1.6"/><circle cx="9" cy="14" r="1.6"/><circle cx="15" cy="14" r="1.6"/>')}<select id="gfil">${FIL.map(([k, n]) => `<option value="${k}" ${FILTRO_G === k ? 'selected' : ''}>${n}</option>`).join('')}</select><i>⌄</i></label><span class="r">saldos</span></div><div class="grade">`;
+  h += `<div class="gh"><span>dia</span><label class="fsel">${P('<circle cx="6" cy="8" r="1.6"/><circle cx="12" cy="5" r="1.6"/><circle cx="18" cy="8" r="1.6"/><circle cx="9" cy="14" r="1.6"/><circle cx="15" cy="14" r="1.6"/>')}<select id="gfil">${FIL.map(([k, n]) => `<option value="${k}" ${FILTRO_G === k ? 'selected' : ''}>${n}</option>`).join('')}</select><i>⌄</i></label><button class="r modo" data-a="modo">${MODO_S === 'livre' ? 'sem o cartão' : 'na conta'} ⇅</button></div><div class="grade">`;
   for (const x of G.dias) {
     const hj = x.d === hoje, passado = x.d < hoje;
-    h += `<button class="gd ${hj ? 'hj' : ''} ${passado ? 'pa' : ''}" data-a="dia" data-d="${x.d}" id="d${x.d}"><span class="gn">${+x.d.slice(8)}</span><span class="gl">${ks.map(k => `<span class="gr ${x[k] ? '' : 'z'}">${bola(k, x[k] ? '' : 'z')}<b class="num">${brl(x[k])}</b></span>`).join('')}</span><span class="gs ${x.bal == null ? 'nd' : x.bal < 0 ? 'neg' : ''}"><b class="num">${x.bal == null ? '' : brl(x.bal)}</b></span></button>`;
+    h += `<button class="gd ${hj ? 'hj' : ''} ${passado ? 'pa' : ''}" data-a="dia" data-d="${x.d}" id="d${x.d}"><span class="gn">${+x.d.slice(8)}</span><span class="gl">${ks.map(k => `<span class="gr ${x[k] ? '' : 'z'}">${bola(k, x[k] ? '' : 'z')}<b class="num">${brl(x[k])}</b></span>`).join('')}</span>${(() => { const v = MODO_S === 'livre' && x.livre != null ? x.livre : x.bal; return `<span class="gs ${v == null ? 'nd' : v < 0 ? 'neg' : ''} ${MODO_S === 'livre' ? 'lv' : ''}"><b class="num">${v == null ? '' : brl(v)}</b></span>`; })()}</button>`;
   }
   h += `</div>`;
   if (G.P) h += `<p class="muted gp">Do dia ${hj2(hoje, mes)} em diante, o diário é a previsão (${brl(G.P.diario)} por dia${G.P.auto ? ', o limite de hoje' : ''}). Toque num dia para ver e lançar.</p>`;
@@ -466,7 +471,8 @@ function verDia(d) {
   const ev = x.evs.map(e => `<div class="it">${bola(e.k === 'rec' ? 'en' : e.k === 'economia' ? 'ec' : e.k === 'fatura' ? 'cc' : 'sa')}<span class="tx"><b>${esc(e.nome)}</b><span>${e.k === 'fatura' ? 'fatura do cartão' : e.k === 'rec' ? 'entrada prevista' : e.k === 'fixa' ? 'conta fixa' : 'previsto'}${e.atras ? ' · atrasada' : ''}</span></span><span class="v num">${brl(Math.abs(e.v))}</span></div>`).join('');
   const prev = x.prev || d === hoje ? `<div class="it">${bola('di')}<span class="tx"><b>previsão de diário</b><span>${d === hoje ? 'o maior entre a previsão e o gasto de hoje' : 'gasto do dia a dia previsto'}</span></span><span class="v num">${brl(x.di)}</span></div>` : '';
   const body = `<div class="card list">${x.itens.sort(ordemLanc).map(l => itemLanc(l)).join('')}${ev}${prev}${!x.itens.length && !ev && !prev ? '<div class="empty">Nada neste dia.</div>' : ''}</div>
-    ${x.bal != null ? `<div class="row" style="padding:4px 6px"><span class="sp muted">saldo no fim do dia</span><b class="num ${x.bal < 0 ? 'neg' : ''}">${brl(x.bal)}</b></div>` : ''}`;
+    ${x.bal != null ? `<div class="row" style="padding:4px 6px"><span class="sp muted">na conta no fim do dia</span><b class="num ${x.bal < 0 ? 'neg' : ''}">${brl(x.bal)}</b></div>` : ''}
+    ${x.livre != null && x.livre !== x.bal ? `<div class="row" style="padding:4px 6px"><span class="sp muted">sem o cartão (faturas a vencer: ${brl(x.bal - x.livre)})</span><b class="num ${x.livre < 0 ? 'neg' : ''}">${brl(x.livre)}</b></div>` : ''}`;
   sheet(diaSemana(d), body, `<button class="btn ok" data-a="add">adicionar neste dia</button>`, (a, b) => {
     if (a === 'add') { closeSheet(true); adicionar(d); }
     if (a === 'lanc') { closeSheet(true); editarLanc(D.lanc.find(l => l.id === b.dataset.id)); }
@@ -628,6 +634,7 @@ $('#main').addEventListener('click', e => {
   const a = b.dataset.a, id = b.dataset.id;
   if (a === 'lanc') editarLanc(D.lanc.find(l => l.id === id));
   else if (a === 'dia') verDia(b.dataset.d);
+  else if (a === 'modo') { MODO_S = MODO_S === 'livre' ? 'conta' : 'livre'; localStorage.setItem('financas-modo-saldo', MODO_S); const t = $('#main').scrollTop; render(); $('#main').scrollTop = t; toast(MODO_S === 'livre' ? 'Saldo sem o cartão: já descontando as faturas que vão vencer' : 'Saldo na conta: o que estará no banco em cada dia'); }
   else if (a === 'limite') verLimite();
   else if (a === 'lista') verLista(b.dataset.k);
   else if (a === 'nova-rec') editarRec(null, b.dataset.t);
