@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.0.2';
+const VERSION = '1.0.3';
 const KEY = 'cofrinho-v1';
 
 /* ---------- desenhos (sem emoji) ---------- */
@@ -10,8 +10,8 @@ const ICON = {
   hist: `<svg viewBox="0 0 32 32" fill="none" stroke="var(--m)" stroke-width="2.8" stroke-linecap="round"><rect x="5" y="4" width="22" height="25" rx="5" fill="var(--ml)"/><path d="M11 12h10M11 17h10M11 22h6"/></svg>`,
   plus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>`,
   x: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>`,
-  in: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v14m-6-6 6 6 6-6"/></svg>`,
-  out: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V6m-6 6 6-6 6 6"/></svg>`,
+  in: `<svg viewBox="0 0 40 40"><circle cx="18" cy="22" r="13" fill="#FFC83D" stroke="#E0A000" stroke-width="2"/><path d="M20.6 19.4c-.4-1-1.4-1.5-2.6-1.5-1.4 0-2.5.8-2.5 1.9 0 2.7 5.2 1.5 5.2 4.3 0 1.3-1.1 2.2-2.7 2.2-1.3 0-2.3-.6-2.7-1.7M18 16v12" fill="none" stroke="#B87A00" stroke-width="1.7" stroke-linecap="round"/><circle cx="31" cy="10" r="8" fill="var(--m)"/><path d="M31 6v8M27 10h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+  out: `<svg viewBox="0 0 40 40"><circle cx="18" cy="22" r="13" fill="#FFC83D" stroke="#E0A000" stroke-width="2"/><path d="M20.6 19.4c-.4-1-1.4-1.5-2.6-1.5-1.4 0-2.5.8-2.5 1.9 0 2.7 5.2 1.5 5.2 4.3 0 1.3-1.1 2.2-2.7 2.2-1.3 0-2.3-.6-2.7-1.7M18 16v12" fill="none" stroke="#B87A00" stroke-width="1.7" stroke-linecap="round"/><circle cx="31" cy="10" r="8" fill="var(--p2)"/><path d="M27 10h8" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg>`,
   star: `<svg viewBox="0 0 32 32"><path d="M16 3l3.9 8 8.8 1.2-6.4 6.1 1.6 8.7L16 22.8 8.1 27l1.6-8.7-6.4-6.1 8.8-1.2z" fill="var(--gold)" stroke="#E0A000" stroke-width="1.6" stroke-linejoin="round"/><circle cx="12.6" cy="15.5" r="1.3" fill="#7a5200"/><circle cx="19.4" cy="15.5" r="1.3" fill="#7a5200"/><path d="M13 19c1.6 1.6 4.4 1.6 6 0" fill="none" stroke="#7a5200" stroke-width="1.4" stroke-linecap="round"/></svg>`,
 };
 
