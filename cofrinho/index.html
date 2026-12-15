@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#5B7A3A">
+<meta name="theme-color" content="#2F7D6B">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -15,10 +15,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
-/* Paleta 60/30/10: --bg (branco gelo) 60, --m (verde musgo) 30, --p (rosa choque) 10 */
-:root{--bg:#F6F7F2;--card:#FFFFFF;--line:#E3E6DC;--m:#5B7A3A;--m2:#47612C;--ml:#E4ECD9;--p:#F2387C;--p2:#C91F5E;--pl:#FDE1EC;--tx:#2B3324;--tx2:#6E7867;--gold:#FFC83D;--w:#FFFFFF;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom);--ease:cubic-bezier(.2,.8,.3,1)}
-:root[data-pal="classico"]{--bg:#F4F6F2;--line:#DFE3DA;--m:#4A6B2F;--m2:#3A5524;--ml:#E0E8D6;--p:#FF1F8E;--p2:#D10F6F;--pl:#FFE0F0;--tx:#26301F}
-:root[data-pal="menta"]{--bg:#F7FAF8;--line:#DDE8E3;--m:#2F7D6B;--m2:#246355;--ml:#DDEFE9;--p:#FF5A7A;--p2:#E0405F;--pl:#FFE4EA;--tx:#1F2E2A;--tx2:#647470}
+/* Paleta 60/30/10 "Menta e coral" (escolhida 15/12): --bg (gelo) 60, --m (menta escuro) 30, --p (rosa coral) 10 */
+:root{--bg:#F7FAF8;--card:#FFFFFF;--line:#DDE8E3;--m:#2F7D6B;--m2:#246355;--ml:#DDEFE9;--p:#FF5A7A;--p2:#E0405F;--pl:#FFE4EA;--tx:#1F2E2A;--tx2:#647470;--gold:#FFC83D;--w:#FFFFFF;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom);--ease:cubic-bezier(.2,.8,.3,1)}
+:root[data-pal="classico"]{--bg:#F4F6F2;--line:#DFE3DA;--m:#4A6B2F;--m2:#3A5524;--ml:#E0E8D6;--p:#FF1F8E;--p2:#D10F6F;--pl:#FFE0F0;--tx:#26301F;--tx2:#6E7867}
+:root[data-pal="suave"]{--bg:#F6F7F2;--line:#E3E6DC;--m:#5B7A3A;--m2:#47612C;--ml:#E4ECD9;--p:#F2387C;--p2:#C91F5E;--pl:#FDE1EC;--tx:#2B3324;--tx2:#6E7867}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html{background:var(--m);height:100%;overflow:hidden}
 html,body{margin:0;color:var(--tx);font:600 17px/1.4 Nunito,system-ui,-apple-system,sans-serif;overscroll-behavior:none}
@@ -85,7 +85,7 @@ main{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y
 .tip{text-align:center;color:var(--tx2);font-size:14px;margin:4px 0 22px}
 .foot{text-align:center;color:var(--tx2);font-size:12px;margin-top:8px}
 /* pop-ups que crescem do toque, fundo desfocado */
-.veil{position:fixed;inset:-80px 0;z-index:20;background:rgba(30,40,25,.25);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:fade .2s ease-out both}
+.veil{position:fixed;inset:-80px 0;z-index:20;background:rgba(20,40,35,.25);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:fade .2s ease-out both}
 .veil.out{animation:fadeo .18s ease-in both}
 .sheet{position:fixed;z-index:21;left:12px;right:12px;top:calc(var(--sat) + 28px);max-height:calc(100% - var(--sat) - var(--sab) - 40px);max-width:520px;margin:0 auto;background:var(--bg);border-radius:30px;box-shadow:0 24px 60px rgba(0,0,0,.3);display:flex;flex-direction:column;overflow:hidden;animation:grow .3s var(--ease) both}
 .sheet.out{animation:shrink .2s ease-in both}
@@ -114,7 +114,7 @@ input.t.err{border-color:var(--p);animation:shake .42s ease-in-out}
 .btn{flex:1;min-height:60px;border:0;border-radius:18px;font-size:20px;font-weight:900;background:var(--m);color:var(--w);box-shadow:0 4px 0 var(--m2)}
 .sheet.s .btn.ok{background:var(--p);box-shadow:0 4px 0 var(--p2)}
 .btn.lt{background:var(--card);color:var(--tx);box-shadow:0 4px 0 var(--line)}
-.btn.del{background:var(--pl);color:var(--p2);box-shadow:0 4px 0 #f5c4d6}
+.btn.del{background:var(--pl);color:var(--p2);box-shadow:0 4px 0 #f8c6d1}
 .btn.sm{min-height:52px;font-size:17px}
 .msg{text-align:center;padding:6px 4px 14px}
 .msg p{font-size:20px;line-height:1.45;margin:0 0 8px}

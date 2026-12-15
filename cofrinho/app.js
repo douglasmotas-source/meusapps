@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const KEY = 'cofrinho-v1';
 
 /* ---------- desenhos (sem emoji) ---------- */
@@ -74,7 +74,7 @@ function openSheet({ title, cls = '', body, origin }) {
   return close;
 }
 function openMenu(x, y, items) {
-  const veil = document.createElement('div'); veil.className = 'veil'; veil.style.zIndex = 30; veil.style.background = 'rgba(30,40,25,.12)';
+  const veil = document.createElement('div'); veil.className = 'veil'; veil.style.zIndex = 30; veil.style.background = 'rgba(20,40,35,.12)';
   const m = document.createElement('div'); m.className = 'menu';
   m.innerHTML = items.map((it, i) => it.label ? `<button data-i="${i}">${esc(it.label)}</button>` : `<div class="v">${esc(it.text)}</div>`).join('');
   document.body.append(veil, m);
