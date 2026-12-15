@@ -1,5 +1,5 @@
 /* Finanças do casal: quanto ainda dá para gastar hoje. */
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 import * as ST from './store.js';
 
 /* ---------- utilidades ---------- */
