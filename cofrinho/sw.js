@@ -1,4 +1,4 @@
-const CACHE = 'cofrinho-v1.0.5';
+const CACHE = 'cofrinho-v1.0.6';
 const FILES = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icone.svg', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

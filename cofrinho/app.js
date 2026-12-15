@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.0.5';
+const VERSION = '1.0.6';
 const KEY = 'cofrinho-v1';
 
 /* ---------- desenhos (sem emoji) ---------- */
@@ -48,7 +48,14 @@ const dataBR = ts => new Date(ts).toLocaleDateString('pt-BR', { day: '2-digit', 
 const pct = m => Math.min(100, Math.floor(Math.max(0, saldo()) * 100 / m.valor));
 
 /* iOS 26: no app da Tela de Início o 100dvh pode ficar curto; usa a altura real da janela */
-function fitHeight() { document.documentElement.style.setProperty('--apph', Math.max(innerHeight, document.documentElement.clientHeight) + 'px'); }
+function fitHeight() {
+  const h = Math.max(innerHeight, document.documentElement.clientHeight);
+  document.documentElement.style.setProperty('--apph', h + 'px');
+  /* se o iOS já deixou a faixa do indicador de início fora da janela, não soma o recuo de novo (como no LevelUp) */
+  const sa = window.navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const gap = Math.max(screen.width, screen.height) - h;
+  document.documentElement.style.setProperty('--sabx', sa && innerHeight >= innerWidth && gap >= 20 ? '0px' : 'env(safe-area-inset-bottom)');
+}
 fitHeight(); addEventListener('resize', fitHeight); addEventListener('orientationchange', () => setTimeout(fitHeight, 300));
 
 /* ---------- pop-ups que crescem do toque ---------- */
