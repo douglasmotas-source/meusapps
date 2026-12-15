@@ -20,8 +20,8 @@
 :root[data-pal="classico"]{--bg:#F4F6F2;--line:#DFE3DA;--m:#4A6B2F;--m2:#3A5524;--ml:#E0E8D6;--p:#FF1F8E;--p2:#D10F6F;--pl:#FFE0F0;--tx:#26301F;--tx2:#6E7867}
 :root[data-pal="suave"]{--bg:#F6F7F2;--line:#E3E6DC;--m:#5B7A3A;--m2:#47612C;--ml:#E4ECD9;--p:#F2387C;--p2:#C91F5E;--pl:#FDE1EC;--tx:#2B3324;--tx2:#6E7867}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-/* iOS 26 (app na Tela de Início): a janela pode ficar mais curta que a tela; o que sobra embaixo mostra o fundo do html, então a metade de baixo é da cor do card */
-html{background:linear-gradient(var(--m) 50%,var(--bg) 50%);height:100%;overflow:hidden}
+/* iOS 26 (app na Tela de Início): a janela pode ficar mais curta que a tela; o que sobra embaixo mostra o fundo do html, da mesma cor do fundo */
+html{background:var(--m);height:100%;overflow:hidden}
 html,body{margin:0;color:var(--tx);font:600 17px/1.4 Nunito,system-ui,-apple-system,sans-serif;overscroll-behavior:none}
 body{background:transparent;height:100vh;height:100dvh;height:var(--apph,100dvh);display:flex;flex-direction:column;overflow:hidden;position:relative}
 button,input{font:inherit;color:inherit}
@@ -43,7 +43,9 @@ svg{display:block}
 .big svg{width:40px;height:40px}
 .big.g{background:var(--w);color:var(--m)}
 .big.s{background:var(--p)}
-main{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;background:var(--bg);border-radius:28px 28px 0 0;padding:20px 16px calc(var(--sab) + 28px)}
+main{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding:4px 16px calc(var(--sab) + 24px)}
+.panel{background:var(--bg);border-radius:28px;padding:18px 12px 6px;margin-bottom:16px;box-shadow:0 6px 0 rgba(0,0,0,.12)}
+.panel .tip{margin-bottom:12px}
 .wrap{max-width:720px;margin:0 auto}
 .sec{display:flex;align-items:center;gap:10px;margin:6px 4px 12px}
 .sec svg{width:30px;height:30px;flex:none}
@@ -64,7 +66,8 @@ main{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y
 .bar{flex:1;height:22px;border-radius:11px;background:var(--ml);overflow:hidden}
 .bar i{display:block;height:100%;border-radius:11px;background:var(--m);transition:width .6s var(--ease);min-width:22px}
 .meta.ok .bar i{background:var(--p)}
-.meta .r2{display:flex;justify-content:space-between;gap:8px;font-size:15px;color:var(--tx2)}
+.meta .r2{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 8px;font-size:14px;color:var(--tx2)}
+.meta .r2 span{white-space:nowrap}
 .meta .r2 b{color:var(--tx)}
 .meta.ok .r2 .f{color:var(--p2);font-weight:900}
 .add{width:100%;min-height:64px;border:3px dashed var(--line);border-radius:22px;background:none;color:var(--m);font-size:19px;font-weight:900;display:flex;align-items:center;justify-content:center;gap:8px}
@@ -84,7 +87,7 @@ main{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y
 .it .v.in{color:var(--m)}
 .it .v.out{color:var(--p2)}
 .tip{text-align:center;color:var(--tx2);font-size:14px;margin:4px 0 22px}
-.foot{text-align:center;color:var(--tx2);font-size:12px;margin-top:8px}
+.foot{text-align:center;color:rgba(255,255,255,.75);font-size:12px;margin-top:4px}
 /* pop-ups que crescem do toque, fundo desfocado */
 .veil{position:fixed;inset:-80px 0;z-index:20;background:rgba(20,40,35,.25);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:fade .2s ease-out both}
 .veil.out{animation:fadeo .18s ease-in both}
