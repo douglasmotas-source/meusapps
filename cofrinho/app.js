@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.1.0';
+const VERSION = '1.1.1';
 const KEY = 'cofrinho-v1';      /* formato antigo (um cofrinho só), mantido como estava */
 const KEY2 = 'cofrinho-v2';     /* vários cofrinhos, alguns sincronizados */
 
@@ -527,9 +527,9 @@ async function dialogoCodigo(b, novo) {
       <div class="btns"><button class="btn lt" id="cp">Enviar código</button><button class="btn ok">Pronto</button></div>`;
     bd.querySelector('.ok').onclick = close;
     bd.querySelector('#cp').onclick = async () => {
-      const txt = `Código do cofrinho ${b.name || ''}: ${mostraCodigo(b.id)}`;
+      const txt = mensagemConvite(b);
       if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-      try { await navigator.clipboard.writeText(mostraCodigo(b.id)); toast('Código copiado'); } catch (e) { toast(mostraCodigo(b.id)); }
+      try { await navigator.clipboard.writeText(txt); toast('Mensagem copiada. Cole no WhatsApp'); } catch (e) { toast(mostraCodigo(b.id)); }
     };
   } });
 }
@@ -567,6 +567,7 @@ async function dialogoEntrar(pre) {
         if (!DB.dev.kid) DB.dev.nome = nm.value.trim();
         if (DB.dev.kid) for (const k of Object.keys(DB.boxes)) if (k !== code && !DB.boxes[k].sync && !DB.boxes[k].movs.length && !DB.boxes[k].metas.length) delete DB.boxes[k];
         DB.boxes[code] = DB.boxes[code] || { id: code, name: d.name, sync: true, movs: [], metas: [] };
+        try { localStorage.removeItem(PEND); } catch (e) {}
         close(); abrir(code); toast(`Conectado ao cofrinho ${d.name}`);
       } catch (e) { pronto(); toast(msgErroNuvem(e)); }
     };
@@ -648,6 +649,44 @@ function importar() {
   inp.click();
 }
 
+/* ---------- convite por mensagem e instalação ---------- */
+const PEND = 'cofrinho-codigo-pendente';
+const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const ehIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const linkApp = () => location.origin + location.pathname.replace(/index\.html$/, '');
+function mensagemConvite(b) {
+  const nome = b.name ? `de ${b.name}` : 'da família';
+  return `Oi! Este é o Cofrinho ${nome}. Vamos acompanhar juntos?
+
+1. Abra este link:
+${linkApp()}?c=${b.id}
+
+2. Coloque o app na tela inicial do celular:
+- iPhone: abra o link no Safari, toque no botão Compartilhar (o quadradinho com a seta para cima) e depois em "Adicionar à Tela de Início".
+- Android: abra o link no Chrome, toque nos três pontinhos lá em cima e depois em "Adicionar à tela inicial" (ou "Instalar app").
+
+3. Abra o Cofrinho pelo ícone do porquinho, toque em "Já tenho um código" e digite:
+${mostraCodigo(b.id)}
+
+Pronto! O que um lançar aparece no celular do outro.`;
+}
+function dialogoInstalar(code) {
+  const ios = ehIOS();
+  const passos = ios
+    ? '<li>Toque no botão <b>Compartilhar</b> do Safari (o quadradinho com a seta para cima).</li><li>Toque em <b>Adicionar à Tela de Início</b> e depois em <b>Adicionar</b>.</li>'
+    : '<li>Toque nos <b>três pontinhos</b> do Chrome, lá em cima.</li><li>Toque em <b>Adicionar à tela inicial</b> (ou <b>Instalar app</b>).</li>';
+  openSheet({ title: 'Coloque o Cofrinho na tela inicial', body(bd, close) {
+    bd.innerHTML = `<p class="note">Assim ele abre como um app, com o ícone do porquinho.</p>
+      <ol class="passos">${passos}<li>Abra o Cofrinho pelo ícone, toque em <b>Já tenho um código</b> e digite:</li></ol>
+      <div class="code">${mostraCodigo(code)}</div>
+      ${ios ? '<p class="note c">Se não estiver no Safari, abra este link no Safari primeiro.</p>' : ''}
+      <div class="btns"><button class="btn ok">Entendi</button></div>
+      <button class="lnk" id="aqui">Prefiro usar aqui no navegador</button>`;
+    bd.querySelector('.ok').onclick = close;
+    bd.querySelector('#aqui').onclick = () => { close(); setTimeout(() => dialogoEntrar(code), 300); };
+  } });
+}
+
 /* ---------- início ---------- */
 load();
 document.getElementById('pig').innerHTML = `<img src="icone.svg" alt="" width="56" height="56">`;
@@ -662,7 +701,19 @@ const pal = params.get('paleta');
 if (pal) document.documentElement.dataset.pal = pal;
 render();
 acompanhar();
-if (!S) setTimeout(() => (params.get('c') ? dialogoEntrar(params.get('c')) : dialogoCofrinho(null, true)), 300);
+{
+  let cod = limpaCodigo(params.get('c') || '');
+  if (cod.length === 12) {
+    try { localStorage.setItem(PEND, cod); } catch (e) {}
+    history.replaceState(null, '', location.pathname);
+  } else { try { cod = localStorage.getItem(PEND) || ''; } catch (e) { cod = ''; } }
+  if (cod && DB.boxes[cod]) { try { localStorage.removeItem(PEND); } catch (e) {} cod = ''; }
+  setTimeout(() => {
+    if (cod && !instalado() && params.get('c')) dialogoInstalar(cod);
+    else if (cod) { try { localStorage.removeItem(PEND); } catch (e) {} dialogoEntrar(cod); }
+    else if (!S) dialogoCofrinho(null, true);
+  }, 300);
+}
 if ('serviceWorker' in navigator && location.protocol === 'https:') {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { r.update(); document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update(); }); }).catch(() => {});
   let reloaded = false;
