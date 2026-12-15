@@ -1,6 +1,7 @@
 /* Finanças do casal: quanto ainda dá para gastar hoje. */
-const VERSION = '0.8.0';
+const VERSION = '0.9.0';
 import * as ST from './store.js';
+import { lerTexto } from './leitor.js';
 
 /* ---------- utilidades ---------- */
 const $ = s => document.querySelector(s);
@@ -477,11 +478,21 @@ function cardProjecao(mes) {
   const hoje = hojeISO();
   if (mes < mesDe(hoje)) return '';
   const P = projecao(mes); if (!P) return '';
+  const H = calcHoje();
   const doMes = P.dias.filter(x => mesDe(x.d) === mes);
   const ini = P.dias.find(x => mesDe(x.d) === mes), fim = doMes[doMes.length - 1];
   const inicio = ini ? ini.bal - ini.evs.reduce((a, e) => a + e.v, 0) + ini.gasto : 0;
   const min = doMes.reduce((m, x) => x.bal < m.bal ? x : m, doMes[0]);
-  const linhas = doMes.filter(x => x.evs.length || x === fim || x.d === hoje).map(x => `<div class="pj ${x.bal < 0 ? 'neg' : ''}"><span class="dd">${x.d.slice(8)}</span><span class="tx">${x.evs.map(e => `<span>${esc(e.nome)}${e.atras ? ' (atrasada)' : ''} <b class="num ${e.v > 0 ? 'pos' : ''}">${e.v > 0 ? '+' : '−'}${brl(Math.abs(e.v))}</b></span>`).join('') || `<span class="muted">${x.d === hoje ? 'hoje' : 'fim do mês'}</span>`}</span><b class="num">${brl(x.bal)}</b></div>`).join('');
+  const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const lin = (cls, ch, nome, v) => `<div class="pv ${cls}"><i>${ch}</i><span>${esc(nome)}</span><b class="num">${brl(Math.abs(v))}</b></div>`;
+  const linhas = doMes.map(x => {
+    const ent = x.evs.filter(e => e.v > 0), eco = x.evs.filter(e => e.v < 0 && e.k === 'economia'), sai = x.evs.filter(e => e.v < 0 && e.k !== 'economia');
+    const hj = x.d === hoje, wd = SEM[new Date(x.d + 'T12:00').getDay()];
+    return `<div class="pj ${hj ? 'hj' : ''}"><span class="dd"><b>${x.d.slice(8)}</b><small>${hj ? 'hoje' : wd}</small></span><span class="tx">
+      ${ent.map(e => lin('en', '↓', e.nome, e.v)).join('')}${sai.map(e => lin('sa', '↑', e.nome + (e.atras ? ' (atrasada)' : ''), e.v)).join('')}
+      ${lin('di', 'D', hj && H.deHoje > P.diario ? 'Gasto de hoje' : 'Diário', x.gasto)}${eco.map(e => lin('ec', '$', e.nome, e.v)).join('')}</span>
+      <b class="num sd ${x.bal < 0 ? 'neg' : ''}">${brl(x.bal)}</b></div>`;
+  }).join('');
   return `<div class="card" style="margin-top:12px"><div class="lbl" style="margin:0 0 6px">Saldo previsto na conta</div>
     <div class="row" style="padding:3px 0"><span class="sp muted">${mes === mesDe(hoje) ? 'Hoje' : 'No começo do mês'}</span><b class="num">${brl(inicio)}</b></div>
     <div class="row" style="padding:3px 0"><span class="sp muted">No fim do mês</span><b class="num ${fim.bal < 0 ? 'neg' : 'pos'}">${brl(fim.bal)}</b></div>
@@ -591,7 +602,7 @@ function editarLanc(l) {
     const isCard = l.pag && l.pag.startsWith('card:');
     const tp = tipoDe(l);
     const ajuda = { diario: 'Gasto do dia a dia: sai inteiro do limite de hoje.', saida: 'Gasto fora do dia a dia: é dividido pelos dias que faltam no mês.', entrada: 'Dinheiro que entrou na conta.', economia: 'Dinheiro guardado: sai da conta e conta para a meta do mês.' }[tp];
-    return `<div class="seg seg4">${TIPOS.map(([k, n]) => `<button data-a="tipo" data-t="${k}" class="${tp === k ? 'on' : ''}">${n}</button>`).join('')}</div><p class="muted" style="margin:6px 2px 0;font-size:12px">${ajuda}${l.tipo === 'gasto' && (l.pag || '').startsWith('card:') ? ' No cartão, o valor também soma na fatura.' : ''}</p>
+    return `${novo ? '<button class="btn g full" data-a="prints" style="margin-bottom:12px">Ler prints ou colar texto (vários de uma vez)</button>' : ''}<div class="seg seg4">${TIPOS.map(([k, n]) => `<button data-a="tipo" data-t="${k}" class="${tp === k ? 'on' : ''}">${n}</button>`).join('')}</div><p class="muted" style="margin:6px 2px 0;font-size:12px">${ajuda}${l.tipo === 'gasto' && (l.pag || '').startsWith('card:') ? ' No cartão, o valor também soma na fatura.' : ''}</p>
       <label class="f" for="fv">Valor</label><input id="fv" class="money num" inputmode="decimal" placeholder="0,00" value="${paraCampo(l.v)}" autocomplete="off">
       <label class="f" for="fd">Descrição</label><input id="fd" maxlength="80" placeholder="${{ diario: 'Ex.: Padaria', saida: 'Ex.: Conserto do carro', entrada: 'Ex.: Freela', economia: 'Ex.: Reserva' }[tp]}" value="${esc(l.desc)}" autocomplete="off">
       ${l.tipo === 'gasto' ? `<label class="f">Categoria</label><div class="chips">${CATS.map(([k, n]) => `<button class="chip ${l.cat === k ? 'on' : ''}" data-a="cat" data-k="${k}">${CAT[k].ic}${n}</button>`).join('')}</div>
@@ -635,6 +646,7 @@ function editarLanc(l) {
     }
     if (a === 'excluir') { S.put('lanc', { ...l, del: true, delAt: Date.now() }); closeSheet(); toast('Excluído. Dá para desfazer em Ajustes › Lixeira'); return; }
     if (a === 'add-card') { closeSheet(true); editarCartao(null); return; }
+    if (a === 'prints') { closeSheet(true); lerPrints(); return; }
     ler(s);
     if (a === 'tipo') { const t = b.dataset.t; l.tipo = t === 'entrada' ? 'receita' : t === 'economia' ? 'economia' : 'gasto'; l.saida = t === 'saida'; if (l.tipo === 'gasto' && !l.pag) l.pag = ultimoPag(); }
     if (a === 'cat') l.cat = b.dataset.k;
@@ -669,6 +681,89 @@ function repetir(l, k, n) {
     itens.push(['lanc', { ...l, id: i ? uid() : l.id, data, v, desc, grp, gk: i + 1, gn: n, parc: 1, criado: Date.now() + i }]);
   }
   S.bulk(itens);
+}
+/* ---------- lançar a partir de prints (notificações, fatura) ou texto colado ---------- */
+const OCR_JS = 'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js';
+let OCR = null;   // worker do Tesseract, criado na primeira vez (baixa ~3 MB, depois fica no aparelho)
+function carregarScript(src) {
+  return new Promise((ok, erro) => { if (window.Tesseract) return ok(); const t = document.createElement('script'); t.src = src; t.onload = ok; t.onerror = () => erro(new Error('sem internet')); document.head.append(t); });
+}
+async function ocr(arquivo, aviso) {
+  if (!OCR) { aviso('Preparando a leitura (só na primeira vez)...'); await carregarScript(OCR_JS); OCR = await window.Tesseract.createWorker('por'); }
+  const { data } = await OCR.recognize(arquivo);
+  return data.text || '';
+}
+function lerPrints() {
+  const body = `<p class="muted" style="margin:0 2px 12px">Escolha prints de notificações do banco ou da fatura. A leitura acontece no próprio celular; as imagens não saem dele. Depois você confere tudo antes de lançar.</p>
+    <label class="btn ok full" style="display:grid;place-items:center">Escolher prints<input id="pf" type="file" accept="image/*" multiple hidden></label>
+    <div id="pst" class="muted" style="margin:10px 2px;min-height:20px"></div>
+    <label class="f" for="pt">Ou cole o texto</label><textarea id="pt" rows="5" placeholder="No iPhone: abra o print, toque e segure no texto, Selecionar Tudo, Copiar, e cole aqui." style="width:100%;border:1px solid var(--ln2);border-radius:14px;padding:12px;font:inherit;background:var(--card)"></textarea>
+    <button class="btn g full" data-a="ler-texto" style="margin-top:8px">Ler texto colado</button>`;
+  const s = sheet('Lançar de prints', body, '', (a, b, s) => {
+    if (a === 'ler-texto') { const t = s.querySelector('#pt').value; const it = lerTexto(t, hojeISO()); if (!it.length) return toast('Não achei valores nesse texto'); closeSheet(true); revisarLote(it); }
+  });
+  s.querySelector('#pf').addEventListener('change', async e => {
+    const fs = [...e.target.files]; if (!fs.length) return;
+    const st = s.querySelector('#pst'), aviso = t => { st.textContent = t; };
+    let texto = '';
+    try {
+      for (let i = 0; i < fs.length; i++) { aviso(`Lendo ${i + 1} de ${fs.length}...`); texto += '\n\n' + await ocr(fs[i], aviso); }
+    } catch (err) { aviso('Não consegui ler agora (precisa de internet na primeira vez). Tente de novo ou cole o texto.'); return; }
+    const it = lerTexto(texto, hojeISO());
+    if (!it.length) { aviso('Não achei valores nesses prints. Tente colar o texto.'); return; }
+    closeSheet(true); revisarLote(it);
+  });
+}
+function revisarLote(itens) {
+  const cards = vivos(D.cartoes), L = vivos(D.lanc);
+  const cartaoDe = f4 => f4 ? cards.find(c => String(c.nome).includes(f4)) : null;
+  const vistos = [];
+  const rows = itens.map(x => {
+    let pag = x.pag === 'card' ? (cartaoDe(x.final4) || (cards.length === 1 ? cards[0] : null)) : null;
+    pag = pag ? 'card:' + pag.id : x.pag === 'card' ? (cards[0] ? 'card:' + cards[0].id : 'pix') : x.pag || (x.final4 ? 'pix' : ultimoPag());
+    const dia = t => new Date(t + 'T12:00').getTime();
+    const rep = L.find(l => l.v === x.v && l.tipo === (x.tipo === 'receita' ? 'receita' : 'gasto') && Math.abs(dia(l.data) - dia(x.data)) <= 3 * 864e5)
+      || vistos.find(o => o.v === x.v && o.data === x.data && o.desc === x.desc);
+    vistos.push(x);
+    const nota = rep ? 'parece já lançado' : x.parcela ? `parcela ${x.parcela}` : x.estorno ? 'estorno' : '';
+    return { ...x, pag: x.tipo === 'receita' ? '' : pag, t: x.tipo === 'receita' ? 'entrada' : 'diario', ok: !nota, nota };
+  });
+  const opPag = r => [['pix', 'Pix'], ['debito', 'Débito'], ['dinheiro', 'Dinheiro'], ...cards.map(c => ['card:' + c.id, c.nome])].map(([k, n]) => `<option value="${k}" ${r.pag === k ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  const draw = () => `<p class="muted" style="margin:0 2px 10px">Confira e ajuste. Só os marcados serão lançados.</p>
+    <div class="row" style="gap:8px;margin-bottom:6px"><span class="sp muted">Mudar a forma de pagar de todos</span><select id="lpall" style="border:1px solid var(--ln2);border-radius:10px;padding:8px;font:inherit;background:var(--card);max-width:55%"><option value="">escolher...</option>${opPag({ pag: '' })}</select></div>
+    ${rows.map((r, i) => `<div class="lote ${r.ok ? '' : 'off'}" data-i="${i}">
+      <label class="ck"><input type="checkbox" class="lk" ${r.ok ? 'checked' : ''}></label>
+      <div class="lc">
+        <div class="l1"><input class="ld" value="${esc(r.desc)}" maxlength="60"><input class="lv money num" inputmode="decimal" value="${paraCampo(r.v)}"></div>
+        <div class="l2"><input class="ldt" type="date" value="${r.data}"><select class="lt">${TIPOS.map(([k, n]) => `<option value="${k}" ${r.t === k ? 'selected' : ''}>${n}</option>`).join('')}</select>${r.t === 'entrada' || r.t === 'economia' ? '' : `<select class="lp">${opPag(r)}</select>`}</div>
+        ${r.nota ? `<div class="ln">${esc(r.nota)}</div>` : ''}
+      </div></div>`).join('')}`;
+  const ler = s => s.querySelectorAll('.lote').forEach(el => {
+    const r = rows[+el.dataset.i];
+    r.ok = el.querySelector('.lk').checked; r.desc = el.querySelector('.ld').value.trim(); r.v = centavos(el.querySelector('.lv').value);
+    r.data = el.querySelector('.ldt').value || r.data; r.t = el.querySelector('.lt').value; const lp = el.querySelector('.lp'); if (lp) r.pag = lp.value;
+  });
+  const foot = () => `<button class="btn ok" data-a="lancar">Lançar ${rows.filter(r => r.ok).length}</button>`;
+  const s = sheet(`${rows.length} ${rows.length === 1 ? 'lançamento encontrado' : 'lançamentos encontrados'}`, draw(), foot(), (a, b, s) => {
+    if (a !== 'lancar') return;
+    ler(s);
+    const sel = rows.filter(r => r.ok && r.v);
+    if (!sel.length) return toast('Nada marcado');
+    S.bulk(sel.map((r, i) => {
+      const tipo = r.t === 'entrada' ? 'receita' : r.t === 'economia' ? 'economia' : 'gasto';
+      const l = { id: uid(), tipo, saida: r.t === 'saida', v: r.v, desc: r.desc, cat: tipo === 'gasto' ? 'outros' : '', data: r.data, pag: tipo === 'gasto' ? r.pag : '', parc: 1, criado: Date.now() + i };
+      return ['lanc', l];
+    }));
+    closeSheet(); toast(`${sel.length} lançados`);
+  });
+  s.addEventListener('change', e => {
+    if (e.target.id === 'lpall') { ler(s); if (e.target.value) rows.forEach(r => { if (r.t !== 'entrada' && r.t !== 'economia') r.pag = e.target.value; }); const bd = s.querySelector('.bd'), top = bd.scrollTop; bd.innerHTML = draw(); bd.scrollTop = top; return; }
+    if (!e.target.closest('.lote')) return;
+    ler(s);
+    if (e.target.classList.contains('lk')) e.target.closest('.lote').classList.toggle('off', !e.target.checked);
+    if (e.target.classList.contains('lt')) { const bd = s.querySelector('.bd'), top = bd.scrollTop; bd.innerHTML = draw(); bd.scrollTop = top; }
+    s.querySelector('.ft').innerHTML = foot();
+  });
 }
 function ultimoPag() {
   const p = localStorage.getItem('financas-ultimo-pag') || 'pix';
