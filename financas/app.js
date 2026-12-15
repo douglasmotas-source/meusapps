@@ -1,5 +1,5 @@
 /* Finanças do casal: quanto ainda dá para gastar hoje. */
-const VERSION = '0.7.0';
+const VERSION = '0.8.0';
 import * as ST from './store.js';
 
 /* ---------- utilidades ---------- */
@@ -585,6 +585,8 @@ function editarLanc(l) {
   const novo = !l;
   l = l ? { ...l } : { id: uid(), tipo: 'gasto', saida: false, v: 0, desc: '', cat: '', data: hojeISO(), pag: ultimoPag(), parc: 1, criado: Date.now() };
   const cards = vivos(D.cartoes);
+  const R = { k: 'nao', n: '' };   // repetir (só ao lançar)
+  const REP = [['nao', 'Não repete'], ['mensal', 'Mensalmente'], ['semanal', 'Semanalmente'], ['diario', 'Diariamente'], ['parcelado', 'Parcelado']];
   const draw = () => {
     const isCard = l.pag && l.pag.startsWith('card:');
     const tp = tipoDe(l);
@@ -594,16 +596,21 @@ function editarLanc(l) {
       <label class="f" for="fd">Descrição</label><input id="fd" maxlength="80" placeholder="${{ diario: 'Ex.: Padaria', saida: 'Ex.: Conserto do carro', entrada: 'Ex.: Freela', economia: 'Ex.: Reserva' }[tp]}" value="${esc(l.desc)}" autocomplete="off">
       ${l.tipo === 'gasto' ? `<label class="f">Categoria</label><div class="chips">${CATS.map(([k, n]) => `<button class="chip ${l.cat === k ? 'on' : ''}" data-a="cat" data-k="${k}">${CAT[k].ic}${n}</button>`).join('')}</div>
       <label class="f">Como pagou</label><div class="chips">${[['pix', 'Pix'], ['debito', 'Débito'], ['dinheiro', 'Dinheiro']].map(([k, n]) => `<button class="chip ${l.pag === k ? 'on' : ''}" data-a="pag" data-k="${k}">${IC[k]}${n}</button>`).join('')}${cards.map(c => `<button class="chip ${l.pag === 'card:' + c.id ? 'on' : ''}" data-a="pag" data-k="card:${c.id}">${IC.cartao}${esc(c.nome)}</button>`).join('')}${cards.length ? '' : '<button class="chip" data-a="add-card">+ Cartão</button>'}</div>
-      ${isCard ? `<label class="f" for="fp">Parcelas</label><select id="fp">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}" ${+l.parc === i + 1 ? 'selected' : ''}>${i === 0 ? 'À vista' : `${i + 1}x`}</option>`).join('')}</select>` : ''}` : ''}
+      ${novo ? '' : isCard ? `<label class="f" for="fp">Parcelas</label><select id="fp">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}" ${+l.parc === i + 1 ? 'selected' : ''}>${i === 0 ? 'À vista' : `${i + 1}x`}</option>`).join('')}</select>` : ''}` : ''}
       <label class="f" for="fdt">Data</label><input id="fdt" type="date" value="${l.data}">
+      ${novo ? `<label class="f" for="fr">Repetir</label><select id="fr">${REP.map(([k, n]) => `<option value="${k}" ${R.k === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
+      ${R.k !== 'nao' ? `<label class="f" for="fn">${R.k === 'parcelado' ? 'Número de parcelas' : 'Quantas vezes'}</label><input id="fn" inputmode="numeric" placeholder="${{ mensal: 'vazio = todo mês, sem fim', semanal: 'Ex.: 4', diario: 'Ex.: 7', parcelado: 'Ex.: 3' }[R.k]}" value="${R.n}">
+      <p class="muted" style="margin:6px 2px 0;font-size:12px">${{ mensal: 'Repete o mesmo valor todo mês, no mesmo dia. Sem número, vira uma conta fixa (ou entrada do mês) em Contas.', semanal: 'Repete o mesmo valor toda semana.', diario: 'Repete o mesmo valor todo dia.', parcelado: isCard ? 'O valor é dividido nas faturas do cartão.' : 'Divide o valor pelo número de parcelas, uma por mês.' }[R.k]}</p>` : ''}` : l.grp ? `<p class="muted" style="margin:10px 2px 0">Repetição: ${l.gk} de ${l.gn}.</p>` : ''}
       ${!novo && S.mode === 'cloud' ? `<p class="who">Lançado por ${esc(nomeDe(l.by) || '?')}${l.upd ? ' · alterado em ' + new Date(l.upd).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}</p>` : ''}`;
   };
-  const foot = `${novo ? '' : '<button class="btn d" data-a="excluir">Excluir</button>'}<button class="btn ok" data-a="salvar">${novo ? 'Lançar' : 'Salvar'}</button>`;
+  const foot = `${novo ? '' : `<button class="btn d" data-a="excluir">${l.grp ? 'Excluir este' : 'Excluir'}</button>`}${!novo && l.grp && l.gk < l.gn ? '<button class="btn d" data-a="excluir-prox">E os próximos</button>' : ''}<button class="btn ok" data-a="salvar">${novo ? 'Lançar' : 'Salvar'}</button>`;
   const ler = s => {
     l.v = centavos(s.querySelector('#fv').value);
     l.desc = s.querySelector('#fd').value.trim();
     l.data = s.querySelector('#fdt').value || hojeISO();
-    const fp = s.querySelector('#fp'); l.parc = fp ? +fp.value : 1;
+    const fp = s.querySelector('#fp'); l.parc = fp ? +fp.value : (l.parc || 1);
+    const fr = s.querySelector('#fr'); if (fr) R.k = fr.value;
+    const fn = s.querySelector('#fn'); if (fn) R.n = fn.value.replace(/\D/g, '');
   };
   const s = sheet(novo ? 'Novo lançamento' : 'Editar lançamento', draw(), foot, (a, b, s) => {
     if (a === 'salvar') {
@@ -613,8 +620,18 @@ function editarLanc(l) {
       if (l.tipo === 'receita' || l.tipo === 'economia') { l.cat = ''; l.pag = ''; l.parc = 1; l.saida = false; }
       if (!(l.pag || '').startsWith('card:')) l.parc = 1;
       if (l.tipo === 'gasto') localStorage.setItem('financas-ultimo-pag', l.pag);
+      if (novo && R.k !== 'nao') {
+        const n = Math.min(R.k === 'diario' ? 90 : 60, +R.n || 0);
+        if (R.k === 'parcelado' && n < 2) { s.querySelector('#fn').focus(); return toast('Diga em quantas parcelas'); }
+        if (R.k !== 'mensal' && R.k !== 'parcelado' && n < 2) { s.querySelector('#fn').focus(); return toast('Diga quantas vezes'); }
+        repetir(l, R.k, n); closeSheet(); toast('Lançado com repetição'); return;
+      }
       S.put('lanc', l); closeSheet(); toast(novo ? 'Lançado' : 'Salvo');
       return;
+    }
+    if (a === 'excluir-prox') {
+      const prox = vivos(D.lanc).filter(x => x.grp === l.grp && x.gk >= l.gk);
+      S.bulk(prox.map(x => ['lanc', { ...x, del: true, delAt: Date.now() }])); closeSheet(); toast(`${prox.length} excluídos. Dá para desfazer em Ajustes › Lixeira`); return;
     }
     if (a === 'excluir') { S.put('lanc', { ...l, del: true, delAt: Date.now() }); closeSheet(); toast('Excluído. Dá para desfazer em Ajustes › Lixeira'); return; }
     if (a === 'add-card') { closeSheet(true); editarCartao(null); return; }
@@ -625,7 +642,33 @@ function editarLanc(l) {
     const bd = s.querySelector('.bd'), top = bd.scrollTop;
     bd.innerHTML = draw(); bd.scrollTop = top;
   });
+  s.addEventListener('change', e => {   // trocar o "Repetir" mostra o campo de quantas vezes
+    if (e.target.id !== 'fr') return;
+    ler(s); const bd = s.querySelector('.bd'), top = bd.scrollTop; bd.innerHTML = draw(); bd.scrollTop = top;
+  });
   if (novo) setTimeout(() => s.querySelector('#fv').focus(), 320);
+}
+/* cria as repetições de um lançamento novo */
+function repetir(l, k, n) {
+  const card = (l.pag || '').startsWith('card:');
+  if (k === 'parcelado' && card) { S.put('lanc', { ...l, parc: n }); return; }   // cartão: parcelas nas faturas
+  if (k === 'mensal' && !n) {   // sem fim: vira conta fixa ou entrada do mês, a partir do mês que vem
+    S.put('lanc', l);
+    const r = { id: uid(), tipo: l.tipo === 'receita' ? 'receita' : 'fixa', nome: l.desc || (l.tipo === 'economia' ? 'Economia' : catNome(l.cat)), v: l.v, dia: +l.data.slice(8, 10), cat: l.cat || '', ini: somaMes(mesDe(l.data), 1), fim: '' };
+    if (card) r.cartao = l.pag.slice(5);
+    S.put('rec', r); return;
+  }
+  const grp = uid(), itens = [];
+  for (let i = 0; i < n; i++) {
+    let data = l.data;
+    if (k === 'semanal') data = diaMais(l.data, 7 * i);
+    else if (k === 'diario') data = diaMais(l.data, i);
+    else data = dataNoMes(somaMes(mesDe(l.data), i), +l.data.slice(8, 10));
+    const v = k === 'parcelado' ? parcela({ v: l.v, parc: n }, i + 1) : l.v;
+    const desc = k === 'parcelado' ? `${l.desc || catNome(l.cat)} (${i + 1}/${n})` : l.desc;
+    itens.push(['lanc', { ...l, id: i ? uid() : l.id, data, v, desc, grp, gk: i + 1, gn: n, parc: 1, criado: Date.now() + i }]);
+  }
+  S.bulk(itens);
 }
 function ultimoPag() {
   const p = localStorage.getItem('financas-ultimo-pag') || 'pix';
