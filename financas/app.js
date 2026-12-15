@@ -1,5 +1,5 @@
 /* Finanças do casal: quanto ainda dá para gastar hoje. */
-const VERSION = '0.5.0';
+const VERSION = '0.6.0';
 import * as ST from './store.js';
 
 /* ---------- utilidades ---------- */
@@ -111,8 +111,116 @@ function contaMes(mes) {
   return { mes, receitas, fixas, fixasRec, fixasParc, parcelas, variaveis, meta, livre: receitas - fixas - meta };
 }
 
+/* saldo de partida: o dos bancos (conta corrente − cartão em aberto) ou o ajustado à mão, o mais novo */
+function saldoBase() {
+  const bk = (D.cfg.find(c => c.id === 'banco') || {}).saldo;
+  const mn = cfg().saldoManual;
+  const b = bk && bk.dia ? { ...bk, fonte: 'banco' } : null, m = mn && mn.dia ? { ...mn, fonte: 'manual' } : null;
+  if (b && m) return (m.ts || 0) > (b.ts || 0) ? m : b;
+  return b || m;
+}
+/* ---------- olhando para frente ----------
+   saldo da conta corrente + o que ainda entra − o que ainda sai (fixas, faturas no vencimento) − meta, ÷ dias que faltam.
+   A mesma lista de entradas e saídas dá o saldo previsto dia a dia, mês a mês. */
+const diaMais = (iso, n) => isoDia(new Date(new Date(iso + 'T12:00').getTime() + n * 864e5));
+const dataNoMes = (mes, dia) => `${mes}-${pad(Math.min(dia || 1, ultimoDia(mes)))}`;
+function movimentos(SB, ateMes) {
+  const hoje = hojeISO(), mesHoje = mesDe(hoje), bk = D.cfg.find(c => c.id === 'banco') || {};
+  const ids = new Set(SB.ids || []);
+  const incl = l => l.data < SB.dia || (l.data === SB.dia && ids.has(l.id));
+  const val = l => parcelado(l) ? parcela(l, 1) : l.v;
+  const ev = [];   // {data, v (+ entra, − sai), nome, k}
+  const add = (data, v, nome, k) => { if (v) ev.push({ data: data < hoje ? hoje : data, atras: data < hoje, v, nome, k }); };
+  /* faturas dos cartões que o robô acompanha */
+  const fats = {};   // cartaoId -> [{data, v, nome}]
+  const robo = new Set();
+  for (const c of (bk.contas || []).filter(c => c.tipo === 'CREDIT' && c.cartao)) {
+    const cd = cartao(c.cartao); robo.add(c.cartao);
+    const nome = `Fatura ${cd ? cd.nome : c.nome}`;
+    const lista = fats[c.cartao] = [];
+    if (c.fechada && c.venceFechada) lista.push({ data: c.venceFechada, v: c.fechada, nome });
+    let venc = c.venceAberto || dataNoMes(somaMes(mesHoje, 1), cd ? cd.vence : 10);
+    lista.push({ data: venc, v: c.aberto || 0, nome, aberta: true });
+    for (let m = somaMes(mesDe(venc), 1); m <= somaMes(ateMes, 1); m = somaMes(m, 1)) {   // um mês a mais: fixa no cartão do fim do mês cai na fatura seguinte
+      venc = dataNoMes(m, +venc.slice(8, 10));
+      let v = 0;   // parcelas de compras antigas que caem nessa fatura
+      for (const l of vivos(D.lanc).filter(l => parcelado(l) && l.pag === 'card:' + c.cartao)) {
+        const m1 = mesFatura(l.data, cd);
+        for (let k = 2; k <= l.parc; k++) if (somaMes(m1, k - 1) === m) v += parcela(l, k);
+      }
+      lista.push({ data: venc, v, nome });
+    }
+  }
+  const naFatura = (cid, data, v) => { const f = (fats[cid] || []).find(f => f.data > data); if (f) f.v += v; return !!f; };
+  /* lançamentos */
+  let antes = 0, entrou = 0, deHoje = 0, saidasHoje = 0;
+  for (const l of vivos(D.lanc)) {
+    const card = l.pag && l.pag.startsWith('card:') ? l.pag.slice(5) : null;
+    if (l.tipo === 'receita') { if (l.data > hoje) add(l.data, l.v, l.desc || 'Entrada', 'rec'); else if (!incl(l)) { antes += l.v; entrou += l.v; } continue; }
+    if (l.tipo !== 'gasto') continue;
+    if (l.data === hoje && !l.saida) deHoje += val(l);
+    if (card && robo.has(card)) { if (!incl(l) || l.data > hoje) naFatura(card, l.data, val(l)); continue; }   // vai para a fatura
+    if (card) continue;   // cartão lançado à mão: entra pela fatura calculada abaixo
+    if (l.data > hoje) { add(l.data, -l.v, l.desc || catNome(l.cat), 'gasto'); continue; }
+    if (l.data === hoje) { if (l.saida && !incl(l)) saidasHoje += l.v; else if (!l.saida && incl(l)) antes += l.v; continue; }
+    if (!incl(l)) antes -= l.v;
+  }
+  /* fixas e entradas cadastradas */
+  for (let m = mesDe(SB.dia) > mesHoje ? mesHoje : mesDe(SB.dia); m <= ateMes; m = somaMes(m, 1)) {
+    for (const r of recAtivos(m)) {
+      const data = dataNoMes(m, r.dia), mk = marcDe(r.id, m), ok = mk && mk.ok, v = valorRec(r, m);
+      if (r.tipo === 'receita') { if (!ok && data > SB.dia) add(data, v, r.nome, 'rec'); continue; }
+      if (r.tipo !== 'fixa') continue;
+      const pagaDepois = ok && mk.by !== 'banco' && (mk.upd || 0) > (SB.ts || 0);
+      if (ok && !pagaDepois) continue;
+      if (data <= SB.dia && m < mesHoje) continue;   // mês passado: fica para trás
+      if (r.cartao && robo.has(r.cartao) && !ok) { if (naFatura(r.cartao, data, v)) continue; }
+      add(pagaDepois && data > hoje ? hoje : data, -v, r.nome, 'fixa');
+    }
+    /* cartões lançados à mão (sem robô): fatura calculada pelos gastos */
+    for (const f of faturas(m)) if (!robo.has(f.c.id) && f.v && f.vence >= hoje) add(f.vence, -f.v, `Fatura ${f.c.nome}`, 'fatura');
+  }
+  for (const lista of Object.values(fats)) for (const f of lista) if (f.data >= hoje || f.aberta) add(f.data, -f.v, f.nome, 'fatura');
+  ev.sort((a, b) => a.data < b.data ? -1 : a.data > b.data ? 1 : a.v - b.v);
+  return { ev, antes, entrou, deHoje, saidasHoje };
+}
+function calcFrente(SB) {
+  const hoje = hojeISO(), mes = mesDe(hoje), M = contaMes(mes);
+  const dia = +hoje.slice(8, 10), ult = ultimoDia(mes), restam = ult - dia + 1, fimMes = `${mes}-${pad(ult)}`;
+  const X = movimentos(SB, mes);
+  const saldo = SB.v + X.antes - X.saidasHoje;   // começo de hoje (gastos de hoje ainda não descontados)
+  const doMes = X.ev.filter(e => e.data <= fimMes);
+  const receber = doMes.filter(e => e.v > 0).reduce((a, e) => a + e.v, 0);
+  const pagar = -doMes.filter(e => e.v < 0).reduce((a, e) => a + e.v, 0);
+  const base = saldo + receber - pagar - M.meta;
+  const porDia = base / restam, podeHoje = porDia - X.deHoje;
+  const ateHoje = M.variaveis.filter(l => l.data <= hoje).reduce((a, l) => a + l.v, 0);
+  const media = ateHoje / dia;
+  const sobra = base + M.meta - X.deHoje - media * (restam - 1);
+  const amanha = restam > 1 ? (base - X.deHoje) / (restam - 1) : null;
+  return { ...M, frente: true, SB, saldo, depois: -Math.min(0, X.antes - X.entrou) + X.saidasHoje, entrou: X.entrou, receber, pagar, doMes, base, hoje, dia, ult, deHoje: X.deHoje, ateHoje, restam, porDia, podeHoje, media, sobra, esperado: 0, amanha, livreFim: base - X.deHoje };
+}
+/* saldo previsto dia a dia até o fim de "ateMes", gastando o diário previsto */
+function projecao(ateMes) {
+  const SB = saldoBase(); if (!SB) return null;
+  const H = calcHoje(), hoje = H.hoje, X = movimentos(SB, ateMes);
+  const diario = cfg().diario != null ? cfg().diario : Math.max(0, Math.round(H.porDia));
+  const fim = `${ateMes}-${pad(ultimoDia(ateMes))}`, dias = [];
+  let bal = H.saldo, i = 0;
+  for (let d = hoje; d <= fim; d = diaMais(d, 1)) {
+    const evs = []; while (i < X.ev.length && X.ev[i].data === d) evs.push(X.ev[i++]);
+    const gasto = d === hoje ? Math.max(diario, H.deHoje) : diario;
+    bal += evs.reduce((a, e) => a + e.v, 0) - gasto;
+    dias.push({ d, evs, gasto, bal });
+  }
+  return { dias, diario, auto: cfg().diario == null };
+}
+const primeiroNegativo = (dias) => dias.find(x => x.bal < 0);
+
 /* o número do dia e a previsão de fechamento */
 function calcHoje() {
+  const SB = saldoBase();
+  if (SB) return calcFrente(SB);
   const hoje = hojeISO(), mes = mesDe(hoje), M = contaMes(mes);
   const dia = +hoje.slice(8, 10), ult = ultimoDia(mes);
   const antes = M.variaveis.filter(l => l.data < hoje).reduce((a, l) => a + l.v, 0);
@@ -125,7 +233,7 @@ function calcHoje() {
   const sobra = M.receitas - M.fixas - ateHoje - media * (ult - dia);   // antes da meta
   const esperado = M.livre > 0 ? M.livre * dia / ult : 0;
   const amanha = restam > 1 ? (M.livre - ateHoje) / (restam - 1) : null;
-  return { ...M, hoje, dia, ult, antes, deHoje, ateHoje, restam, porDia, podeHoje, media, sobra, esperado, amanha };
+  return { ...M, hoje, dia, ult, antes, deHoje, ateHoje, restam, porDia, podeHoje, media, sobra, esperado, amanha, livreFim: M.livre - ateHoje };
 }
 
 /* faturas de cada cartão com vencimento no mês */
@@ -225,7 +333,7 @@ function renderHoje() {
   const H = calcHoje();
   $('#title').textContent = 'Hoje';
   $('#sub').textContent = diaSemana(H.hoje);
-  const sem = H.receitas === 0;
+  const sem = H.receitas === 0 && !H.frente;
   const neg = H.podeHoje < 0;
   const pctGasto = H.livre > 0 ? Math.min(100, H.ateHoje * 100 / H.livre) : (H.ateHoje > 0 ? 100 : 0);
   const marca = H.livre > 0 ? Math.min(100, H.esperado * 100 / H.livre) : 0;
@@ -236,12 +344,27 @@ function renderHoje() {
     <div class="bar" aria-label="Gasto do mês"><i class="${H.ateHoje > H.esperado ? 'over' : ''}" style="width:${pctGasto}%"></i><u style="left:${marca}%"></u></div>
     <div class="row3">
       <div><b class="num">${brl0(H.ateHoje)}</b><span>gasto no mês</span></div>
-      <div><b class="num">${brl0(H.livre - H.ateHoje)}</b><span>livre até o fim</span></div>
+      <div><b class="num">${brl0(H.livreFim)}</b><span>livre até o fim</span></div>
       <div><b class="num">${H.restam} ${H.restam === 1 ? 'dia' : 'dias'}</b><span>até o fim do mês</span></div>
     </div>
   </section>`;
   if (sem) {
     h += `<div class="card"><b>Comece pelas entradas e contas fixas</b><p class="muted">Cadastre o salário de cada um e as contas que se repetem todo mês. Com isso o app calcula quanto dá para gastar por dia.</p><button class="btn ok full" data-a="go-contas">Cadastrar entradas e fixas</button></div>`;
+  }
+  if (H.frente) {
+    const L = (n, v, cls = '') => `<div class="row" style="padding:3px 0"><span class="sp muted">${n}</span><b class="num ${cls}">${v}</b></div>`;
+    const SB = H.SB, q = new Date(SB.ts || Date.now());
+    const fat = H.doMes.filter(e => e.k === 'fatura').reduce((a, e) => a - e.v, 0);
+    h += `<div class="lbl">Como chegamos no limite do dia</div><div class="card" data-a="go-saldo">
+      ${L(`Conta corrente ${SB.fonte === 'banco' ? 'nos bancos' : '(ajustada)'} em ${diaCurto(SB.dia)}`, brl(SB.v))}
+      ${H.saldo !== SB.v ? L('Lançado depois disso', (H.saldo >= SB.v ? '+ ' : '− ') + brl(Math.abs(H.saldo - SB.v)), H.saldo >= SB.v ? 'pos' : 'neg') : ''}
+      ${L('Ainda vai entrar até o dia ' + H.ult, '+ ' + brl(H.receber), 'pos')}
+      ${L(fat ? 'Contas e faturas que vencem até o dia ' + H.ult : 'Contas que vencem até o dia ' + H.ult, '− ' + brl(H.pagar), 'neg')}
+      ${H.meta ? L('Meta de poupança', '− ' + brl(H.meta), 'neg') : ''}
+      <div style="border-top:1px solid var(--ln);margin-top:6px;padding-top:6px">${L(`Livre ÷ ${H.restam} ${H.restam === 1 ? 'dia' : 'dias'}`, brl(H.porDia), H.porDia < 0 ? 'neg' : '')}</div>
+      <p class="muted" style="margin:6px 0 0;font-size:12px">${SB.fonte === 'banco' ? `Saldo das contas correntes, atualizado ${diaCurto(isoDia(q))} às ${pad(q.getHours())}:${pad(q.getMinutes())}.` : 'Saldo ajustado à mão.'} As faturas do cartão entram no dia do vencimento. Toque para ajustar o saldo.</p></div>`;
+    const P = projecao(somaMes(mesDe(H.hoje), 2)), neg = P && primeiroNegativo(P.dias);
+    if (neg) h += `<button class="card prev" style="width:100%;text-align:left;font:inherit;color:inherit" data-a="ver-proj" data-m="${mesDe(neg.d)}"><i class="ic neg">!</i><div class="sp"><div class="muted">Saldo previsto fica negativo em ${diaCurto(neg.d)}</div><b class="num neg">− ${brl(-neg.bal)}</b><div class="muted">Gastando ${brl(P.diario)} por dia. Toque para ver dia a dia.</div></div></button>`;
   }
   const fim = H.sobra - H.meta;
   h += `<div class="lbl">Previsão para o fim do mês</div>
@@ -337,6 +460,23 @@ function cardPrevisao(mes, M) {
     ${real}</div>`;
 }
 
+function cardProjecao(mes) {
+  const hoje = hojeISO();
+  if (mes < mesDe(hoje)) return '';
+  const P = projecao(mes); if (!P) return '';
+  const doMes = P.dias.filter(x => mesDe(x.d) === mes);
+  const ini = P.dias.find(x => mesDe(x.d) === mes), fim = doMes[doMes.length - 1];
+  const inicio = ini ? ini.bal - ini.evs.reduce((a, e) => a + e.v, 0) + ini.gasto : 0;
+  const min = doMes.reduce((m, x) => x.bal < m.bal ? x : m, doMes[0]);
+  const linhas = doMes.filter(x => x.evs.length || x === fim || x.d === hoje).map(x => `<div class="pj ${x.bal < 0 ? 'neg' : ''}"><span class="dd">${x.d.slice(8)}</span><span class="tx">${x.evs.map(e => `<span>${esc(e.nome)}${e.atras ? ' (atrasada)' : ''} <b class="num ${e.v > 0 ? 'pos' : ''}">${e.v > 0 ? '+' : '−'}${brl(Math.abs(e.v))}</b></span>`).join('') || `<span class="muted">${x.d === hoje ? 'hoje' : 'fim do mês'}</span>`}</span><b class="num">${brl(x.bal)}</b></div>`).join('');
+  return `<div class="card" style="margin-top:12px"><div class="lbl" style="margin:0 0 6px">Saldo previsto na conta</div>
+    <div class="row" style="padding:3px 0"><span class="sp muted">${mes === mesDe(hoje) ? 'Hoje' : 'No começo do mês'}</span><b class="num">${brl(inicio)}</b></div>
+    <div class="row" style="padding:3px 0"><span class="sp muted">No fim do mês</span><b class="num ${fim.bal < 0 ? 'neg' : 'pos'}">${brl(fim.bal)}</b></div>
+    ${min.bal < 0 ? `<div class="row" style="padding:3px 0"><span class="sp muted">Mais baixo: dia ${min.d.slice(8)}</span><b class="num neg">${brl(min.bal)}</b></div>` : ''}
+    <button class="row" data-a="diario" style="width:100%;padding:8px 0 4px;background:none;border:0;font:inherit;color:inherit;text-align:left"><span class="sp muted">Gasto previsto por dia${P.auto ? ' (o limite de hoje)' : ''}</span><b class="num">${brl(P.diario)}</b><span class="pill" style="margin-left:8px">mudar</span></button>
+    <div class="pjl">${linhas}</div></div>`;
+}
+
 function renderContas() {
   $('#title').textContent = 'Contas do mês'; $('#sub').textContent = '';
   const mes = MES_CONTAS, M = contaMes(mes), hoje = hojeISO();
@@ -351,7 +491,7 @@ function renderContas() {
   const ent = recs.filter(r => r.tipo === 'receita'), fix = recs.filter(r => r.tipo === 'fixa');
   const fats = faturas(mes);
   let h = `<div class="mnav"><button data-a="cmes-1" aria-label="Mês anterior">‹</button><b>${nomeMes(mes)}</b><button data-a="cmes+1" aria-label="Próximo mês">›</button></div>
-    ${cardPrevisao(mes, M)}
+    ${saldoBase() && mes >= mesDe(hoje) ? cardProjecao(mes) : cardPrevisao(mes, M)}
     <div class="lbl">Entradas<button data-a="nova-rec" data-t="receita">+ Entrada</button></div>
     ${ent.length ? `<div class="card list" style="padding:4px 14px">${ent.map(linha).join('')}</div>` : `<div class="card empty">Cadastre os salários e outras entradas de todo mês.</div>`}
     <div class="lbl">Contas fixas<button data-a="nova-rec" data-t="fixa">+ Fixa</button></div>
@@ -385,7 +525,8 @@ function renderAjustes() {
   const bk = D.cfg.find(c => c.id === 'banco');
   if (bk) {
     const quando = new Date(bk.ultima);
-    h += `<div class="lbl">Bancos</div><div class="card list" style="padding:4px 14px">${(bk.contas || []).map(a => `<div class="it"><i class="cat">${a.tipo === 'CREDIT' ? IC.cartao : IC.debito}</i><span class="tx"><b>${esc(a.nome)}</b><span>${a.tipo === 'CREDIT' ? 'fatura atual' : 'saldo'}</span></span><span class="v num">${brl(a.saldo || 0)}</span></div>`).join('')}</div>
+    h += `<div class="lbl">Bancos</div><div class="card list" style="padding:4px 14px">${(bk.contas || []).map(a => `<div class="it"><i class="cat">${a.tipo === 'CREDIT' ? IC.cartao : IC.debito}</i><span class="tx"><b>${esc(a.nome)}</b><span>${a.tipo === 'CREDIT' ? (a.venceAberto ? `fatura aberta, vence ${diaCurto(a.venceAberto)}${a.fechada ? ` · fechada ${brl(a.fechada)} vence ${diaCurto(a.venceFechada)}` : ''}` : 'fatura aberta') : 'saldo da conta corrente'}</span></span><span class="v num">${a.tipo === 'CREDIT' ? (a.aberto != null ? brl(a.aberto) : '—') : brl(a.saldo || 0)}</span></div>`).join('')}</div>
+      <button class="btn g full" style="margin-top:8px" data-a="saldo">Ajustar saldo à mão</button>
       <p class="muted" style="margin:8px 4px">Os gastos do cartão, débito e Pix chegam sozinhos, duas vezes por dia. Atualizado em ${diaCurto(isoDia(quando))} às ${pad(quando.getHours())}:${pad(quando.getMinutes())}.</p>`;
   }
   h += `<div class="lbl">Lixeira</div><div class="card list" style="padding:4px 14px">${lix.length ? lix.map(([col, x]) => `<div class="it"><i class="cat">${col === 'lanc' ? catIc(x.cat) : col === 'cartoes' ? IC.cartao : IC.fixa}</i><span class="tx"><b>${esc(x.desc || x.nome || catNome(x.cat))}</b><span>${x.v != null ? brl(x.v) + ' · ' : ''}excluído ${diaCurto(isoDia(new Date(x.delAt)))}${S.mode === 'cloud' && x.by ? ' por ' + esc(nomeDe(x.by)) : ''}</span></span><button class="btn sm g" data-a="restaurar" data-col="${col}" data-id="${x.id}">Desfazer</button></div>`).join('') : '<div class="empty">Vazia. O que for excluído fica aqui por 30 dias.</div>'}</div>
@@ -414,6 +555,9 @@ $('#main').addEventListener('click', e => {
   else if (a === 'novo-cartao') editarCartao(null);
   else if (a === 'cartao') editarCartao(D.cartoes.find(c => c.id === id));
   else if (a === 'meta') editarMeta();
+  else if (a === 'go-saldo' || a === 'saldo') ajustarSaldo();
+  else if (a === 'ver-proj') { MES_CONTAS = b.dataset.m; TAB = 'contas'; render(); }
+  else if (a === 'diario') editarDiario();
   else if (a === 'restaurar') { const x = D[b.dataset.col].find(x => x.id === id); if (x) { S.put(b.dataset.col, { ...x, del: false, delAt: null }); toast('Voltou da lixeira'); } }
   else if (a === 'copiar') { navigator.clipboard && navigator.clipboard.writeText(S.casa.id).then(() => toast('Código copiado'), () => {}); }
   else if (a === 'convidar') { convidar(); }
@@ -434,6 +578,7 @@ function editarLanc(l) {
       ${l.tipo === 'gasto' ? `<label class="f">Categoria</label><div class="chips">${CATS.map(([k, n]) => `<button class="chip ${l.cat === k ? 'on' : ''}" data-a="cat" data-k="${k}">${CAT[k].ic}${n}</button>`).join('')}</div>
       <label class="f">Como pagou</label><div class="chips">${[['pix', 'Pix'], ['debito', 'Débito'], ['dinheiro', 'Dinheiro']].map(([k, n]) => `<button class="chip ${l.pag === k ? 'on' : ''}" data-a="pag" data-k="${k}">${IC[k]}${n}</button>`).join('')}${cards.map(c => `<button class="chip ${l.pag === 'card:' + c.id ? 'on' : ''}" data-a="pag" data-k="card:${c.id}">${IC.cartao}${esc(c.nome)}</button>`).join('')}${cards.length ? '' : '<button class="chip" data-a="add-card">+ Cartão</button>'}</div>
       ${isCard ? `<label class="f" for="fp">Parcelas</label><select id="fp">${Array.from({ length: 24 }, (_, i) => `<option value="${i + 1}" ${+l.parc === i + 1 ? 'selected' : ''}>${i === 0 ? 'À vista' : `${i + 1}x`}</option>`).join('')}</select>` : ''}` : ''}
+      ${l.tipo === 'gasto' ? `<label class="f">Como conta no limite</label><div class="seg"><button data-a="saida" data-k="0" class="${l.saida ? '' : 'on'}">Gasto do dia</button><button data-a="saida" data-k="1" class="${l.saida ? 'on' : ''}">Saída do mês</button></div><p class="muted" style="margin:6px 2px 0;font-size:12px">${l.saida ? 'Dividida pelos dias que faltam no mês.' : 'Sai inteiro do limite de hoje.'}</p>` : ''}
       <label class="f" for="fdt">Data</label><input id="fdt" type="date" value="${l.data}">
       ${!novo && S.mode === 'cloud' ? `<p class="who">Lançado por ${esc(nomeDe(l.by) || '?')}${l.upd ? ' · alterado em ' + new Date(l.upd).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}</p>` : ''}`;
   };
@@ -449,7 +594,7 @@ function editarLanc(l) {
       ler(s);
       if (!l.v) { s.querySelector('#fv').focus(); return toast('Digite o valor'); }
       if (l.tipo === 'gasto' && !l.cat) l.cat = 'outros';
-      if (l.tipo === 'receita') { l.cat = ''; l.pag = ''; l.parc = 1; }
+      if (l.tipo === 'receita') { l.cat = ''; l.pag = ''; l.parc = 1; l.saida = false; }
       if (!(l.pag || '').startsWith('card:')) l.parc = 1;
       if (l.tipo === 'gasto') localStorage.setItem('financas-ultimo-pag', l.pag);
       S.put('lanc', l); closeSheet(); toast(novo ? 'Lançado' : 'Salvo');
@@ -461,6 +606,7 @@ function editarLanc(l) {
     if (a === 'tipo') l.tipo = b.dataset.t;
     if (a === 'cat') l.cat = b.dataset.k;
     if (a === 'pag') l.pag = b.dataset.k;
+    if (a === 'saida') l.saida = b.dataset.k === '1';
     const bd = s.querySelector('.bd'), top = bd.scrollTop;
     bd.innerHTML = draw(); bd.scrollTop = top;
   });
@@ -534,6 +680,31 @@ function editarCartao(c) {
   });
 }
 
+function ajustarSaldo() {
+  const SB = saldoBase();
+  const body = `<label class="f" for="sv">Quanto vocês têm hoje</label><input id="sv" class="money num" inputmode="decimal" placeholder="0,00" value="${SB ? paraCampo(Math.max(0, Math.round(SB.v))) : ''}">
+    <p class="muted">Some o que tem hoje na conta corrente dos dois. O cartão não entra aqui: a fatura entra no dia do vencimento. Os gastos de hoje que já estão lançados continuam contando no dia. Na próxima atualização dos bancos, o saldo automático volta a valer.</p>`;
+  sheet('Ajustar saldo', body, '<button class="btn ok" data-a="salvar">Salvar</button>', (a, b, s) => {
+    if (a !== 'salvar') return;
+    const raw = s.querySelector('#sv').value.trim(), neg = raw.startsWith('-');
+    const v = centavos(raw.replace('-', '')) * (neg ? -1 : 1);
+    if (!raw) { s.querySelector('#sv').focus(); return toast('Digite o saldo'); }
+    const hoje = hojeISO();
+    S.put('cfg', { ...cfg(), saldoManual: { v, dia: hoje, ids: vivos(D.lanc).filter(l => l.data === hoje).map(l => l.id), ts: Date.now() } });
+    closeSheet(); toast('Saldo ajustado');
+  });
+}
+function editarDiario() {
+  const c = { ...cfg() }, H = calcHoje();
+  const body = `<label class="f" for="dv">Quanto vocês esperam gastar por dia</label><input id="dv" class="money num" inputmode="decimal" placeholder="${paraCampo(Math.max(0, Math.round(H.porDia)))}" value="${c.diario != null ? paraCampo(c.diario) : ''}">
+    <p class="muted">Usado só para prever o saldo dos próximos dias e meses. Deixe vazio para usar o limite de hoje (${brl(Math.max(0, H.porDia))}).</p>`;
+  sheet('Gasto previsto por dia', body, '<button class="btn ok" data-a="salvar">Salvar</button>', (a, b, s) => {
+    if (a !== 'salvar') return;
+    const raw = s.querySelector('#dv').value.trim();
+    c.diario = raw ? centavos(raw) : null;
+    S.put('cfg', c); closeSheet(); toast('Salvo');
+  });
+}
 function editarMeta() {
   const c = { ...cfg() };
   let modo = c.metaPct ? 'pct' : 'valor';
