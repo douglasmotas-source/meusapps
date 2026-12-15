@@ -1,5 +1,5 @@
 /* Finanças do casal: quanto ainda dá para gastar hoje. */
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 import * as ST from './store.js';
 import { lerTexto } from './leitor.js';
 
@@ -230,7 +230,7 @@ function projecao(ateMes) {
   let bal = H.saldo, i = 0;
   for (let d = hoje; d <= fim; d = diaMais(d, 1)) {
     const evs = []; while (i < X.ev.length && X.ev[i].data === d) evs.push(X.ev[i++]);
-    const gasto = d === hoje ? Math.max(diario, H.deHoje) - (H.deHojeCartao || 0) : diario;   // compra no cartão de hoje já está na fatura
+    const gasto = d === hoje ? H.deHoje - (H.deHojeCartao || 0) : diario;   // hoje: só o gasto real (o do cartão sai na fatura)
     bal += evs.reduce((a, e) => a + e.v, 0) - gasto;
     dias.push({ d, evs, gasto, bal });
   }
@@ -387,7 +387,7 @@ function gradeMes(mes) {
   const porDia = P ? Object.fromEntries(P.dias.map(x => [x.d, x])) : {};
   if (!SB && mes >= mesDe(hoje)) {   // sem saldo informado: mostra o que está previsto (faturas, fixas), sem o saldo
     const X = movimentos({ v: 0, dia: hoje, ids: [], ts: 0 }, mes), pd = prevDiario() || 0;
-    for (let d = hoje; d <= `${mes}-${pad(ult)}`; d = diaMais(d, 1)) porDia[d] = { d, evs: X.ev.filter(e => e.data === d), gasto: d === hoje ? Math.max(pd, X.deHoje) - X.deHojeCartao : pd, bal: null };
+    for (let d = hoje; d <= `${mes}-${pad(ult)}`; d = diaMais(d, 1)) porDia[d] = { d, evs: X.ev.filter(e => e.data === d), gasto: d === hoje ? X.deHoje - X.deHojeCartao : pd, bal: null };
   }
   for (let i = 1; i <= ult; i++) {
     const d = `${mes}-${pad(i)}`, x = { d, en: 0, sa: 0, di: 0, ec: 0, cc: 0, bal: null, prev: false, itens: L.filter(l => l.data === d), evs: [] };
@@ -457,7 +457,7 @@ function renderSaldos() {
     h += `<button class="gd ${hj ? 'hj' : ''} ${passado ? 'pa' : ''}" data-a="dia" data-d="${x.d}" id="d${x.d}"><span class="gn">${+x.d.slice(8)}</span><span class="gl">${ks.map(k => `<span class="gr ${x[k] ? '' : 'z'}">${bola(k, x[k] ? '' : 'z')}<b class="num">${brl(x[k])}</b></span>`).join('')}</span>${(() => { const v = MODO_S === 'livre' && x.livre != null ? x.livre : x.bal; return `<span class="gs ${v == null ? 'nd' : v < 0 ? 'neg' : ''} ${MODO_S === 'livre' ? 'lv' : ''}"><b class="num">${v == null ? '' : brl(v)}</b></span>`; })()}</button>`;
   }
   h += `</div>`;
-  if (G.P) h += `<p class="muted gp">Do dia ${hj2(hoje, mes)} em diante, o diário é a previsão (${brl(G.P.diario)} por dia${G.P.auto ? ', o limite de hoje' : ''}). Toque num dia para ver e lançar.</p>`;
+  if (G.P) h += `<p class="muted gp">${mes === mesDe(hoje) ? "Hoje vale o gasto real; de amanhã em diante, " : ""}o diário é a previsão (${brl(G.P.diario)} por dia${G.P.auto ? ', o limite de hoje' : ''}). Toque num dia para ver e lançar.</p>`;
   $('#main').innerHTML = h;
   if (mes === mesDe(hoje) && !renderSaldos.rolou) { renderSaldos.rolou = true; rolarHoje(); }
 }
@@ -469,7 +469,7 @@ $('#main').addEventListener('change', e => { if (e.target.id === 'gfil') { FILTR
 function verDia(d) {
   const G = gradeMes(mesDe(d)), x = G.dias.find(y => y.d === d), hoje = hojeISO();
   const ev = x.evs.map(e => `<div class="it">${bola(e.k === 'rec' ? 'en' : e.k === 'economia' ? 'ec' : e.k === 'fatura' ? 'cc' : 'sa')}<span class="tx"><b>${esc(e.nome)}</b><span>${e.k === 'fatura' ? 'fatura do cartão' : e.k === 'rec' ? 'entrada prevista' : e.k === 'fixa' ? 'conta fixa' : 'previsto'}${e.atras ? ' · atrasada' : ''}</span></span><span class="v num">${brl(Math.abs(e.v))}</span></div>`).join('');
-  const prev = x.prev || d === hoje ? `<div class="it">${bola('di')}<span class="tx"><b>previsão de diário</b><span>${d === hoje ? 'o maior entre a previsão e o gasto de hoje' : 'gasto do dia a dia previsto'}</span></span><span class="v num">${brl(x.di)}</span></div>` : '';
+  const prev = x.prev ? `<div class="it">${bola('di')}<span class="tx"><b>previsão de diário</b><span>${d === hoje ? 'gasto real de hoje' : 'gasto do dia a dia previsto'}</span></span><span class="v num">${brl(x.di)}</span></div>` : '';
   const body = `<div class="card list">${x.itens.sort(ordemLanc).map(l => itemLanc(l)).join('')}${ev}${prev}${!x.itens.length && !ev && !prev ? '<div class="empty">Nada neste dia.</div>' : ''}</div>
     ${x.bal != null ? `<div class="row" style="padding:4px 6px"><span class="sp muted">na conta no fim do dia</span><b class="num ${x.bal < 0 ? 'neg' : ''}">${brl(x.bal)}</b></div>` : ''}
     ${x.livre != null && x.livre !== x.bal ? `<div class="row" style="padding:4px 6px"><span class="sp muted">sem o cartão (faturas a vencer: ${brl(x.bal - x.livre)})</span><b class="num ${x.livre < 0 ? 'neg' : ''}">${brl(x.livre)}</b></div>` : ''}`;
