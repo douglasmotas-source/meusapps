@@ -20,9 +20,10 @@
 :root[data-pal="classico"]{--bg:#F4F6F2;--line:#DFE3DA;--m:#4A6B2F;--m2:#3A5524;--ml:#E0E8D6;--p:#FF1F8E;--p2:#D10F6F;--pl:#FFE0F0;--tx:#26301F;--tx2:#6E7867}
 :root[data-pal="suave"]{--bg:#F6F7F2;--line:#E3E6DC;--m:#5B7A3A;--m2:#47612C;--ml:#E4ECD9;--p:#F2387C;--p2:#C91F5E;--pl:#FDE1EC;--tx:#2B3324;--tx2:#6E7867}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html{background:var(--m);height:100%;overflow:hidden}
+/* iOS 26 (app na Tela de Início): a janela pode ficar mais curta que a tela; o que sobra embaixo mostra o fundo do html, então a metade de baixo é da cor do card */
+html{background:linear-gradient(var(--m) 50%,var(--bg) 50%);height:100%;overflow:hidden}
 html,body{margin:0;color:var(--tx);font:600 17px/1.4 Nunito,system-ui,-apple-system,sans-serif;overscroll-behavior:none}
-body{background:var(--m);height:100vh;height:100dvh;height:var(--apph,100dvh);display:flex;flex-direction:column;overflow:hidden;position:relative}
+body{background:transparent;height:100vh;height:100dvh;height:var(--apph,100dvh);display:flex;flex-direction:column;overflow:hidden;position:relative}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-user-select:none;user-select:none}
 svg{display:block}
@@ -38,8 +39,8 @@ svg{display:block}
 .saldo .v{font-size:48px;font-weight:900;line-height:1.1;letter-spacing:-.02em;text-shadow:0 3px 6px rgba(0,0,0,.15)}
 .saldo .v.bump{animation:bump .5s var(--ease)}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
-.big{border:0;border-radius:24px;min-height:112px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:22px;font-weight:900;color:var(--w);box-shadow:0 6px 0 rgba(0,0,0,.18)}
-.big svg{width:44px;height:44px}
+.big{border:0;border-radius:22px;min-height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;font-size:21px;font-weight:900;color:var(--w);box-shadow:0 6px 0 rgba(0,0,0,.18)}
+.big svg{width:40px;height:40px}
 .big.g{background:var(--w);color:var(--m)}
 .big.s{background:var(--p)}
 main{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;background:var(--bg);border-radius:28px 28px 0 0;padding:20px 16px calc(var(--sab) + 28px)}
@@ -144,7 +145,7 @@ input.t.err{border-color:var(--p);animation:shake .42s ease-in-out}
 @keyframes fade{from{opacity:0}to{opacity:1}}
 @keyframes fadeo{to{opacity:0}}
 @keyframes fall{to{transform:translateY(110vh) rotate(720deg)}}
-@media (min-width:700px){.top{padding-left:28px;padding-right:28px}.saldo .v{font-size:60px}.big{min-height:130px;font-size:26px}}
+@media (min-width:700px){.top{padding-left:28px;padding-right:28px}.saldo .v{font-size:60px}.big{min-height:118px;font-size:24px}}
 @media (prefers-reduced-motion:reduce){*{animation-duration:1ms!important;transition-duration:1ms!important}}
 </style>
 </head>
