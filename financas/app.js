@@ -1,5 +1,5 @@
 /* Finanças do casal: quanto ainda dá para gastar hoje. */
-const VERSION = '0.8.0';
+const VERSION = '0.8.1';
 import * as ST from './store.js';
 
 /* ---------- utilidades ---------- */
@@ -477,11 +477,21 @@ function cardProjecao(mes) {
   const hoje = hojeISO();
   if (mes < mesDe(hoje)) return '';
   const P = projecao(mes); if (!P) return '';
+  const H = calcHoje();
   const doMes = P.dias.filter(x => mesDe(x.d) === mes);
   const ini = P.dias.find(x => mesDe(x.d) === mes), fim = doMes[doMes.length - 1];
   const inicio = ini ? ini.bal - ini.evs.reduce((a, e) => a + e.v, 0) + ini.gasto : 0;
   const min = doMes.reduce((m, x) => x.bal < m.bal ? x : m, doMes[0]);
-  const linhas = doMes.filter(x => x.evs.length || x === fim || x.d === hoje).map(x => `<div class="pj ${x.bal < 0 ? 'neg' : ''}"><span class="dd">${x.d.slice(8)}</span><span class="tx">${x.evs.map(e => `<span>${esc(e.nome)}${e.atras ? ' (atrasada)' : ''} <b class="num ${e.v > 0 ? 'pos' : ''}">${e.v > 0 ? '+' : '−'}${brl(Math.abs(e.v))}</b></span>`).join('') || `<span class="muted">${x.d === hoje ? 'hoje' : 'fim do mês'}</span>`}</span><b class="num">${brl(x.bal)}</b></div>`).join('');
+  const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+  const lin = (cls, ch, nome, v) => `<div class="pv ${cls}"><i>${ch}</i><span>${esc(nome)}</span><b class="num">${brl(Math.abs(v))}</b></div>`;
+  const linhas = doMes.map(x => {
+    const ent = x.evs.filter(e => e.v > 0), eco = x.evs.filter(e => e.v < 0 && e.k === 'economia'), sai = x.evs.filter(e => e.v < 0 && e.k !== 'economia');
+    const hj = x.d === hoje, wd = SEM[new Date(x.d + 'T12:00').getDay()];
+    return `<div class="pj ${hj ? 'hj' : ''}"><span class="dd"><b>${x.d.slice(8)}</b><small>${hj ? 'hoje' : wd}</small></span><span class="tx">
+      ${ent.map(e => lin('en', '↓', e.nome, e.v)).join('')}${sai.map(e => lin('sa', '↑', e.nome + (e.atras ? ' (atrasada)' : ''), e.v)).join('')}
+      ${lin('di', 'D', hj && H.deHoje > P.diario ? 'Gasto de hoje' : 'Diário', x.gasto)}${eco.map(e => lin('ec', '$', e.nome, e.v)).join('')}</span>
+      <b class="num sd ${x.bal < 0 ? 'neg' : ''}">${brl(x.bal)}</b></div>`;
+  }).join('');
   return `<div class="card" style="margin-top:12px"><div class="lbl" style="margin:0 0 6px">Saldo previsto na conta</div>
     <div class="row" style="padding:3px 0"><span class="sp muted">${mes === mesDe(hoje) ? 'Hoje' : 'No começo do mês'}</span><b class="num">${brl(inicio)}</b></div>
     <div class="row" style="padding:3px 0"><span class="sp muted">No fim do mês</span><b class="num ${fim.bal < 0 ? 'neg' : 'pos'}">${brl(fim.bal)}</b></div>
