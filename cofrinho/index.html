@@ -23,7 +23,8 @@
 /* iOS 26 (app na Tela de Início): a janela pode ficar mais curta que a tela; o que sobra embaixo mostra o fundo do html, da cor da barra do resumo */
 html{background:var(--m2);height:100%;overflow:hidden}
 html,body{margin:0;color:var(--tx);font:600 17px/1.4 Nunito,system-ui,-apple-system,sans-serif;overscroll-behavior:none}
-body{background:var(--m);height:100vh;height:100dvh;height:var(--apph,100dvh);display:flex;flex-direction:column;overflow:hidden;position:relative}
+/* a faixa do iPhone embaixo pega o fundo do body: metade de baixo no verde da barra do resumo */
+body{background:linear-gradient(var(--m) 50%,var(--m2) 50%);height:100vh;height:100dvh;height:var(--apph,100dvh);display:flex;flex-direction:column;overflow:hidden;position:relative}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-user-select:none;user-select:none}
 svg{display:block}
@@ -43,7 +44,7 @@ svg{display:block}
 .big svg{width:40px;height:40px}
 .big.g{background:var(--w);color:var(--m)}
 .big.s{background:var(--p)}
-main{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding:4px 16px 20px}
+main{background:var(--m);flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding:4px 16px 20px}
 .panel{background:var(--bg);border-radius:28px;padding:18px 12px 6px;margin-bottom:16px;box-shadow:0 6px 0 rgba(0,0,0,.12)}
 .panel .tip{margin-bottom:12px}
 .wrap{max-width:720px;margin:0 auto}

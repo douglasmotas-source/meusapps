@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.0.6';
+const VERSION = '1.0.7';
 const KEY = 'cofrinho-v1';
 
 /* ---------- desenhos (sem emoji) ---------- */
