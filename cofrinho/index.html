@@ -20,10 +20,10 @@
 :root[data-pal="classico"]{--bg:#F4F6F2;--line:#DFE3DA;--m:#4A6B2F;--m2:#3A5524;--ml:#E0E8D6;--p:#FF1F8E;--p2:#D10F6F;--pl:#FFE0F0;--tx:#26301F;--tx2:#6E7867}
 :root[data-pal="suave"]{--bg:#F6F7F2;--line:#E3E6DC;--m:#5B7A3A;--m2:#47612C;--ml:#E4ECD9;--p:#F2387C;--p2:#C91F5E;--pl:#FDE1EC;--tx:#2B3324;--tx2:#6E7867}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-/* iOS 26 (app na Tela de Início): a janela pode ficar mais curta que a tela; o que sobra embaixo mostra o fundo do html, da mesma cor do fundo */
-html{background:var(--m);height:100%;overflow:hidden}
+/* iOS 26 (app na Tela de Início): a janela pode ficar mais curta que a tela; o que sobra embaixo mostra o fundo do html, da cor da barra do resumo */
+html{background:var(--m2);height:100%;overflow:hidden}
 html,body{margin:0;color:var(--tx);font:600 17px/1.4 Nunito,system-ui,-apple-system,sans-serif;overscroll-behavior:none}
-body{background:transparent;height:100vh;height:100dvh;height:var(--apph,100dvh);display:flex;flex-direction:column;overflow:hidden;position:relative}
+body{background:var(--m);height:100vh;height:100dvh;height:var(--apph,100dvh);display:flex;flex-direction:column;overflow:hidden;position:relative}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-user-select:none;user-select:none}
 svg{display:block}
@@ -43,7 +43,7 @@ svg{display:block}
 .big svg{width:40px;height:40px}
 .big.g{background:var(--w);color:var(--m)}
 .big.s{background:var(--p)}
-main{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding:4px 16px calc(var(--sab) + 24px)}
+main{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y:contain;-webkit-overflow-scrolling:touch;padding:4px 16px 20px}
 .panel{background:var(--bg);border-radius:28px;padding:18px 12px 6px;margin-bottom:16px;box-shadow:0 6px 0 rgba(0,0,0,.12)}
 .panel .tip{margin-bottom:12px}
 .wrap{max-width:720px;margin:0 auto}
@@ -87,6 +87,16 @@ main{flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior-y
 .it .v.in{color:var(--m)}
 .it .v.out{color:var(--p2)}
 .tip{text-align:center;color:var(--tx2);font-size:14px;margin:4px 0 22px}
+/* barra do resumo do mês: no fluxo da coluna, sem position:fixed */
+.resumo{flex:none;background:var(--m2);color:var(--w);padding:12px 20px calc(var(--sab) + 14px);border-radius:24px 24px 0 0;box-shadow:0 -6px 16px rgba(0,0,0,.12);text-align:center}
+.resumo .t{font-size:14px;opacity:.85}
+.resumo .r{display:flex;justify-content:center;align-items:center;gap:22px;margin-top:4px}
+.resumo .k{display:block;font-size:13px;opacity:.8}
+.resumo b{font-size:20px;font-weight:900}
+.resumo b.o{color:#FFC2CF}
+.resumo .sep{width:2px;height:34px;background:rgba(255,255,255,.2)}
+.resumo b.bump{display:inline-block;animation:bump .5s var(--ease)}
+@media (min-width:700px){.resumo b{font-size:24px}}
 .foot{text-align:center;color:rgba(255,255,255,.75);font-size:12px;margin-top:4px}
 /* pop-ups que crescem do toque, fundo desfocado */
 .veil{position:fixed;inset:-80px 0;z-index:20;background:rgba(20,40,35,.25);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);animation:fade .2s ease-out both}
@@ -169,6 +179,7 @@ input.t.err{border-color:var(--p);animation:shake .42s ease-in-out}
   </div>
 </header>
 <main id="main"><div class="wrap" id="conteudo"></div></main>
+<footer class="resumo" id="resumo" aria-live="polite"></footer>
 <script src="app.js"></script>
 </body>
 </html>
