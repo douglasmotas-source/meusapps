@@ -1,5 +1,5 @@
 /* Finanças do casal: quanto ainda dá para gastar hoje. */
-const VERSION = '0.9.0';
+const VERSION = '0.9.1';
 import * as ST from './store.js';
 import { lerTexto } from './leitor.js';
 
@@ -135,7 +135,7 @@ const dataNoMes = (mes, dia) => `${mes}-${pad(Math.min(dia || 1, ultimoDia(mes))
 function movimentos(SB, ateMes) {
   const hoje = hojeISO(), mesHoje = mesDe(hoje), bk = D.cfg.find(c => c.id === 'banco') || {};
   const ids = new Set(SB.ids || []);
-  const incl = l => l.data < SB.dia || (l.data === SB.dia && ids.has(l.id));
+  const incl = l => { const d = l.bancoData || l.data; return d < SB.dia || (d === SB.dia && ids.has(l.id)); };   // lançado à mão e confirmado: vale a data do banco
   const val = l => parcelado(l) ? parcela(l, 1) : l.v;
   const ev = [];   // {data, v (+ entra, − sai), nome, k}
   const add = (data, v, nome, k) => { if (v) ev.push({ data: data < hoje ? hoje : data, atras: data < hoje, v, nome, k }); };
@@ -332,8 +332,13 @@ function itemLanc(l, extra, valor) {
   const parc = parcelado(l) ? ` · ${l.parc}x` : '';
   const quem = S.mode === 'cloud' && l.by ? ` · ${esc(nomeDe(l.by))}` : '';
   const sinal = l.tipo === 'receita' ? '+' : '';
-  const tag = l.tipo === 'gasto' && l.saida ? ' · saída' : '';
+  const tag = (l.tipo === 'gasto' && l.saida ? ' · saída' : '') + (l.pg && l.by !== 'banco' ? ' · <em class="conf">confirmado</em>' : '');
   return `<button class="it" data-a="lanc" data-id="${l.id}"><i class="cat">${l.tipo === 'receita' ? IC.entrada : l.tipo === 'economia' ? IC.economia : catIc(l.cat)}</i><span class="tx"><b>${esc(l.desc || (l.tipo === 'economia' ? 'Economia' : catNome(l.cat)))}</b><span>${extra || diaCurto(l.data)} · ${esc(pg)}${parc}${tag}${quem}</span></span><span class="v num ${l.tipo === 'receita' ? 'pos' : ''}">${valor != null ? brl(valor) : `${sinal}${brl(l.v)}${parcelado(l) ? `<small>${brl(parcela(l, 2))}/mês</small>` : ''}`}</span></button>`;
+}
+/* gasto que o robô já trouxe do banco: mesmo valor, até 3 dias de diferença */
+function doBanco(l) {
+  const t = new Date(l.data + 'T12:00').getTime();
+  return vivos(D.lanc).find(x => x.by === 'banco' && x.tipo === 'gasto' && Math.abs(x.v - l.v) <= 1 && Math.abs(new Date(x.data + 'T12:00').getTime() - t) <= 3 * 864e5);
 }
 function pagNome(l) {
   if (l.tipo === 'receita') return 'Entrada';
@@ -612,6 +617,7 @@ function editarLanc(l) {
       ${novo ? `<label class="f" for="fr">Repetir</label><select id="fr">${REP.map(([k, n]) => `<option value="${k}" ${R.k === k ? 'selected' : ''}>${n}</option>`).join('')}</select>
       ${R.k !== 'nao' ? `<label class="f" for="fn">${R.k === 'parcelado' ? 'Número de parcelas' : 'Quantas vezes'}</label><input id="fn" inputmode="numeric" placeholder="${{ mensal: 'vazio = todo mês, sem fim', semanal: 'Ex.: 4', diario: 'Ex.: 7', parcelado: 'Ex.: 3' }[R.k]}" value="${R.n}">
       <p class="muted" style="margin:6px 2px 0;font-size:12px">${{ mensal: 'Repete o mesmo valor todo mês, no mesmo dia. Sem número, vira uma conta fixa (ou entrada do mês) em Contas.', semanal: 'Repete o mesmo valor toda semana.', diario: 'Repete o mesmo valor todo dia.', parcelado: isCard ? 'O valor é dividido nas faturas do cartão.' : 'Divide o valor pelo número de parcelas, uma por mês.' }[R.k]}</p>` : ''}` : l.grp ? `<p class="muted" style="margin:10px 2px 0">Repetição: ${l.gk} de ${l.gn}.</p>` : ''}
+      ${!novo && l.pg && l.by !== 'banco' ? `<p class="who">Confirmado pelo banco${l.bancoData ? ' em ' + diaCurto(l.bancoData) : ''}: o robô achou este gasto e não lançou de novo.</p>` : ''}
       ${!novo && S.mode === 'cloud' ? `<p class="who">Lançado por ${esc(nomeDe(l.by) || '?')}${l.upd ? ' · alterado em ' + new Date(l.upd).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}</p>` : ''}`;
   };
   const foot = `${novo ? '' : `<button class="btn d" data-a="excluir">${l.grp ? 'Excluir este' : 'Excluir'}</button>`}${!novo && l.grp && l.gk < l.gn ? '<button class="btn d" data-a="excluir-prox">E os próximos</button>' : ''}<button class="btn ok" data-a="salvar">${novo ? 'Lançar' : 'Salvar'}</button>`;
@@ -623,6 +629,7 @@ function editarLanc(l) {
     const fr = s.querySelector('#fr'); if (fr) R.k = fr.value;
     const fn = s.querySelector('#fn'); if (fn) R.n = fn.value.replace(/\D/g, '');
   };
+  let avisou = false;
   const s = sheet(novo ? 'Novo lançamento' : 'Editar lançamento', draw(), foot, (a, b, s) => {
     if (a === 'salvar') {
       ler(s);
@@ -636,6 +643,14 @@ function editarLanc(l) {
         if (R.k === 'parcelado' && n < 2) { s.querySelector('#fn').focus(); return toast('Diga em quantas parcelas'); }
         if (R.k !== 'mensal' && R.k !== 'parcelado' && n < 2) { s.querySelector('#fn').focus(); return toast('Diga quantas vezes'); }
         repetir(l, R.k, n); closeSheet(); toast('Lançado com repetição'); return;
+      }
+      const jaVeio = novo && l.tipo === 'gasto' && !avisou ? doBanco(l) : null;
+      if (jaVeio) {
+        avisou = true; b.textContent = 'Lançar mesmo assim';
+        const p = s.querySelector('#dup') || s.querySelector('.bd').appendChild(Object.assign(document.createElement('p'), { id: 'dup', className: 'aviso' }));
+        if (p) p.innerHTML = `Parece que o banco já trouxe este gasto: <b>${esc(jaVeio.desc || '')}</b>, ${brl(jaVeio.v)} em ${diaCurto(jaVeio.data)}. Se for o mesmo, feche sem lançar.`;
+        if (p) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        toast('Parece que o banco já trouxe este gasto'); return;
       }
       S.put('lanc', l); closeSheet(); toast(novo ? 'Lançado' : 'Salvo');
       return;

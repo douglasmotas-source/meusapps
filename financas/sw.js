@@ -1,4 +1,4 @@
-const CACHE = 'financas-v0.9.0';
+const CACHE = 'financas-v0.9.1';
 const FILES = ['./', 'index.html', 'app.js', 'leitor.js', 'store.js', 'firebase-config.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
