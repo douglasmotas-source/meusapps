@@ -27,12 +27,12 @@ export function start(config, emulator) {
       auth.connectAuthEmulator(a, `http://${emulator}:9099`, { disableWarnings: true });
       fs.connectFirestoreEmulator(db, emulator, 8080);
     }
-    await new Promise((ok, fail) => {
+    const user = await new Promise((ok, fail) => {
       const off = auth.onAuthStateChanged(a, u => {
         if (u) { off(); ok(u); } else auth.signInAnonymously(a).catch(err => { off(); fail(err); });
       });
     });
-    fb = { db, fs };
+    fb = { db, fs, user };
     return true;
   })();
   ready.catch(() => { ready = null; });
@@ -101,6 +101,23 @@ export async function create(id, inv, name, movs, metas) {
     for (const [k, o] of all.slice(i, i + 400)) w.set(item(id, k, o.id), clean({ ...o, upd: Date.now() }));
     await w.commit();
   }
+}
+
+/* ---------- administrador (só o aparelho cadastrado em admins/{número}) ---------- */
+export const meuNumero = () => fb.user.uid;
+export async function souAdmin() {
+  try { return (await fb.fs.getDocFromServer(fb.fs.doc(fb.db, 'admins', fb.user.uid))).exists(); }
+  catch (e) { if (e && e.code === 'permission-denied') return false; throw e; }
+}
+export async function convites() {
+  const s = await fb.fs.getDocsFromServer(fb.fs.collection(fb.db, 'invites'));
+  return s.docs.map(d => ({ code: d.id, ...d.data() })).sort((a, b) => (b.created || 0) - (a.created || 0));
+}
+export function novoConvite(code, name, max) {
+  return fb.fs.setDoc(fb.fs.doc(fb.db, 'invites', code), { active: true, max, used: 0, last: '', name, created: Date.now(), by: fb.user.uid });
+}
+export function ligarConvite(code, active) {
+  return fb.fs.updateDoc(fb.fs.doc(fb.db, 'invites', code), { active });
 }
 
 function clean(o) { const r = {}; for (const k in o) if (o[k] !== undefined) r[k] = o[k]; return r; }

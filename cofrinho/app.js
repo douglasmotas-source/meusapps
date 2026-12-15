@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.1.1';
+const VERSION = '1.2.0';
 const KEY = 'cofrinho-v1';      /* formato antigo (um cofrinho só), mantido como estava */
 const KEY2 = 'cofrinho-v2';     /* vários cofrinhos, alguns sincronizados */
 
@@ -440,6 +440,7 @@ function menuPorquinho() {
       <button data-a="novo">${ICON.plus}<span>Novo cofrinho</span></button>
       <button data-a="entrar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h2v2h-2zM18 18h2v2h-2zM14 18h.01M18 14h2"/></svg><span>Entrar com um código</span></button>
       ${S ? (S.sync ? `<button data-a="codigo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4H5a1 1 0 0 0-1 1v3M16 4h3a1 1 0 0 1 1 1v3M8 20H5a1 1 0 0 1-1-1v-3M16 20h3a1 1 0 0 0 1-1v-3M9 9h2v2H9zM13 13h2v2h-2z"/></svg><span>Mostrar código deste cofrinho</span></button>` : `<button data-a="ligar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="11" height="14" rx="2"/><rect x="15" y="8" width="6" height="11" rx="1.5"/></svg><span>Usar em outros aparelhos</span></button>`) : ''}
+      ${DB.dev.admin ? `<button data-a="convites"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 8l9 6 9-6"/></svg><span>Convites para amigos</span></button>` : ''}
       ${S ? `<button data-a="nome"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4l10-10-4-4L4 16z"/></svg><span>Mudar o nome</span></button>` : ''}
     </div>
     <div class="bm-foot"><button data-a="baixar">${ICON_DL}<span>Baixar cópia dos dados</span></button><span class="ver">v${VERSION}</span></div>`;
@@ -454,8 +455,12 @@ function menuPorquinho() {
     const b = e.target.closest('button'); if (!b) return;
     close();
     if (b.dataset.box) { if (b.dataset.box !== DB.cur) abrir(b.dataset.box); return; }
-    ({ novo: () => dialogoCofrinho(), entrar: () => dialogoEntrar(), codigo: () => dialogoCodigo(S), ligar: () => dialogoCofrinho(S), nome: dialogoNome, baixar: exportar })[b.dataset.a]();
+    ({ novo: () => dialogoCofrinho(), entrar: () => dialogoEntrar(), codigo: () => dialogoCodigo(S), ligar: () => dialogoCofrinho(S), nome: dialogoNome, baixar: exportar, convites: dialogoConvites })[b.dataset.a]();
   });
+  /* segurar a versão por 2 segundos mostra o número deste aparelho (para cadastrar o administrador) */
+  const ver = m.querySelector('.ver'); let tv = null;
+  ver.addEventListener('pointerdown', () => { tv = setTimeout(() => { close(); dialogoAparelho(); }, 2000); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => ver.addEventListener(ev, () => clearTimeout(tv)));
 }
 function moedinha(pig) {
   const r = pig.getBoundingClientRect();
@@ -527,9 +532,7 @@ async function dialogoCodigo(b, novo) {
       <div class="btns"><button class="btn lt" id="cp">Enviar código</button><button class="btn ok">Pronto</button></div>`;
     bd.querySelector('.ok').onclick = close;
     bd.querySelector('#cp').onclick = async () => {
-      const txt = mensagemConvite(b);
-      if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch (e) { if (e.name === 'AbortError') return; } }
-      try { await navigator.clipboard.writeText(txt); toast('Mensagem copiada. Cole no WhatsApp'); } catch (e) { toast(mostraCodigo(b.id)); }
+      enviarTexto(mensagemConvite(b), 'Mensagem copiada. Cole no WhatsApp');
     };
   } });
 }
@@ -649,6 +652,115 @@ function importar() {
   inp.click();
 }
 
+/* ---------- administrador: convites para amigos ---------- */
+async function conferirAdmin() {
+  try {
+    const sy = await syncMod();
+    const a = await sy.souAdmin();
+    if (a !== !!DB.dev.admin) { DB.dev.admin = a; save(); }
+  } catch (e) {}
+}
+async function dialogoAparelho() {
+  let num = '';
+  try { num = (await syncMod()).meuNumero(); } catch (e) { return toast(msgErroNuvem(e)); }
+  await conferirAdmin();
+  openSheet({ title: 'Número deste aparelho', body(bd, close) {
+    bd.innerHTML = `<p class="note">${DB.dev.admin ? 'Este aparelho é o administrador do Cofrinho. A opção <b>Convites para amigos</b> aparece no menu do porquinho.' : 'Use este número para cadastrar este aparelho como administrador.'}</p>
+      <div class="num">${esc(num)}</div>
+      <div class="btns"><button class="btn lt" id="cp">Copiar</button><button class="btn ok">Pronto</button></div>`;
+    bd.querySelector('.ok').onclick = close;
+    bd.querySelector('#cp').onclick = async () => { try { await navigator.clipboard.writeText(num); toast('Número copiado'); } catch (e) { toast('Não deu para copiar'); } };
+  } });
+}
+function codigoConvite(nome) {
+  const base = nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 10) || 'FAMILIA';
+  let r = ''; const a = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const v = crypto.getRandomValues(new Uint32Array(4));
+  for (let i = 0; i < 4; i++) r += a[v[i] % a.length];
+  return `${base}-${r}`;
+}
+function mensagemNovoConvite(nome, code) {
+  return `Oi${nome ? ', ' + nome : ''}! Estou te convidando para usar o Cofrinho, um app para a criança guardar o dinheiro dela, criar metas e ver tudo o que juntou.
+
+1. Abra este link:
+${linkApp()}?convite=${code}
+
+2. Coloque o app na tela inicial do celular:
+- iPhone: abra o link no Safari, toque no botão Compartilhar (o quadradinho com a seta para cima) e depois em "Adicionar à Tela de Início".
+- Android: abra o link no Chrome, toque nos três pontinhos lá em cima e depois em "Adicionar à tela inicial" (ou "Instalar app").
+
+3. Abra o Cofrinho pelo ícone do porquinho, escreva o nome da criança, ligue "Usar em mais de um aparelho" e digite o convite:
+${code}
+
+Depois é só tocar no porquinho e em "Mostrar código" para colocar o cofrinho no celular de quem mais for acompanhar.`;
+}
+async function enviarTexto(txt, okMsg) {
+  if (navigator.share) { try { await navigator.share({ text: txt }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(txt); toast(okMsg); } catch (e) { toast('Não deu para copiar'); }
+}
+async function dialogoConvites() {
+  let lista;
+  try { lista = await (await syncMod()).convites(); }
+  catch (e) { if (e && e.code === 'permission-denied') { DB.dev.admin = false; save(); return toast('Este aparelho não é mais o administrador'); } return toast(msgErroNuvem(e)); }
+  openSheet({ title: 'Convites para amigos', body(bd, close) {
+    const linha = c => `<div class="cv-it${c.active ? '' : ' off'}" data-c="${esc(c.code)}">
+        <div class="cv-tx"><b>${esc(c.name || c.code)}</b><span>${esc(c.code)} · ${c.used || 0} de ${c.max} ${c.max === 1 ? 'cofrinho' : 'cofrinhos'}${c.active ? '' : ' · desligado'}</span></div>
+        <button class="cv-b" data-a="enviar" ${c.active ? '' : 'hidden'}>Enviar</button>
+        <button class="cv-b lt" data-a="ligar">${c.active ? 'Desligar' : 'Ligar'}</button></div>`;
+    bd.innerHTML = `<button class="btn ok" id="novo" style="width:100%;margin-bottom:14px">Novo convite</button>
+      <div class="cv-list">${lista.length ? lista.map(linha).join('') : '<p class="note c">Nenhum convite ainda.</p>'}</div>
+      <p class="note">Cada convite deixa a família criar alguns cofrinhos. Para entrar num cofrinho que já existe, ninguém precisa de convite, só do código do cofrinho.</p>`;
+    bd.querySelector('#novo').onclick = () => { close(); setTimeout(dialogoNovoConvite, 300); };
+    bd.querySelector('.cv-list').onclick = async e => {
+      const b = e.target.closest('button'); if (!b) return;
+      const it = b.closest('[data-c]'); const c = lista.find(x => x.code === it.dataset.c);
+      if (b.dataset.a === 'enviar') return enviarTexto(mensagemNovoConvite(c.name, c.code), 'Mensagem copiada. Cole no WhatsApp');
+      const pronto = espera(b, '…');
+      try {
+        await (await syncMod()).ligarConvite(c.code, !c.active);
+        c.active = !c.active; it.outerHTML = linha(c);
+        toast(c.active ? 'Convite ligado' : 'Convite desligado. Os cofrinhos dessa família param de aceitar lançamentos');
+      } catch (er) { pronto(); toast(msgErroNuvem(er)); }
+    };
+  } });
+}
+function dialogoNovoConvite() {
+  openSheet({ title: 'Novo convite', body(bd, close) {
+    let max = 3;
+    bd.innerHTML = `<label class="f" for="n">Para quem é o convite?</label><input class="t" id="n" maxlength="20" placeholder="Ex: Fábio" autocomplete="off"><div class="errm" id="en"></div>
+      <label class="f">Quantos cofrinhos essa família pode criar?</label>
+      <div class="qtd">${[1, 2, 3, 4, 5].map(q => `<button type="button" data-q="${q}">${q}</button>`).join('')}</div>
+      <div class="btns" style="margin-top:14px"><button class="btn ok">Criar convite</button></div>`;
+    const n = bd.querySelector('#n');
+    const marca = () => bd.querySelectorAll('[data-q]').forEach(b => b.classList.toggle('on', +b.dataset.q === max));
+    bd.querySelectorAll('[data-q]').forEach(b => b.onclick = () => { max = +b.dataset.q; marca(); });
+    marca(); setTimeout(() => n.focus(), 320);
+    const ok = bd.querySelector('.ok');
+    ok.onclick = async () => {
+      const nome = n.value.trim();
+      if (!nome) return erro(n, bd.querySelector('#en'), 'Escreva o nome de quem vai receber');
+      const pronto = espera(ok, 'Criando…');
+      try {
+        const sy = await syncMod();
+        let code = codigoConvite(nome);
+        try { await sy.novoConvite(code, nome, max); }
+        catch (e) { if (e && e.code === 'permission-denied' && DB.dev.admin) { code = codigoConvite(nome); await sy.novoConvite(code, nome, max); } else throw e; }
+        close();
+        setTimeout(() => conviteCriado(nome, code), 320);
+      } catch (e) { pronto(); toast(e && e.code === 'permission-denied' ? 'Só o aparelho administrador cria convites' : msgErroNuvem(e)); }
+    };
+  } });
+}
+function conviteCriado(nome, code) {
+  openSheet({ title: 'Convite criado!', origin: { x: innerWidth / 2, y: innerHeight / 2 }, body(bd, close) {
+    bd.innerHTML = `<p class="note c">Convite para <b>${esc(nome)}</b></p><div class="code">${esc(code)}</div>
+      <p class="note c">Toque em <b>Enviar convite</b> para mandar pelo WhatsApp uma mensagem com o link, o passo a passo e o convite.</p>
+      <div class="btns"><button class="btn lt">Fechar</button><button class="btn ok">Enviar convite</button></div>`;
+    bd.querySelector('.lt').onclick = close;
+    bd.querySelector('.ok').onclick = () => enviarTexto(mensagemNovoConvite(nome, code), 'Mensagem copiada. Cole no WhatsApp');
+  } });
+}
+
 /* ---------- convite por mensagem e instalação ---------- */
 const PEND = 'cofrinho-codigo-pendente';
 const instalado = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
@@ -670,20 +782,20 @@ ${mostraCodigo(b.id)}
 
 Pronto! O que um lançar aparece no celular do outro.`;
 }
-function dialogoInstalar(code) {
+function dialogoInstalar(code, convite) {
   const ios = ehIOS();
   const passos = ios
     ? '<li>Toque no botão <b>Compartilhar</b> do Safari (o quadradinho com a seta para cima).</li><li>Toque em <b>Adicionar à Tela de Início</b> e depois em <b>Adicionar</b>.</li>'
     : '<li>Toque nos <b>três pontinhos</b> do Chrome, lá em cima.</li><li>Toque em <b>Adicionar à tela inicial</b> (ou <b>Instalar app</b>).</li>';
   openSheet({ title: 'Coloque o Cofrinho na tela inicial', body(bd, close) {
     bd.innerHTML = `<p class="note">Assim ele abre como um app, com o ícone do porquinho.</p>
-      <ol class="passos">${passos}<li>Abra o Cofrinho pelo ícone, toque em <b>Já tenho um código</b> e digite:</li></ol>
-      <div class="code">${mostraCodigo(code)}</div>
+      <ol class="passos">${passos}<li>${convite ? 'Abra o Cofrinho pelo ícone, escreva o nome da criança, ligue <b>Usar em mais de um aparelho</b> e digite o convite:' : 'Abra o Cofrinho pelo ícone, toque em <b>Já tenho um código</b> e digite:'}</li></ol>
+      <div class="code">${convite ? esc(code) : mostraCodigo(code)}</div>
       ${ios ? '<p class="note c">Se não estiver no Safari, abra este link no Safari primeiro.</p>' : ''}
       <div class="btns"><button class="btn ok">Entendi</button></div>
       <button class="lnk" id="aqui">Prefiro usar aqui no navegador</button>`;
     bd.querySelector('.ok').onclick = close;
-    bd.querySelector('#aqui').onclick = () => { close(); setTimeout(() => dialogoEntrar(code), 300); };
+    bd.querySelector('#aqui').onclick = () => { close(); setTimeout(() => (convite ? dialogoCofrinho(null, !S) : dialogoEntrar(code)), 300); };
   } });
 }
 
@@ -701,6 +813,7 @@ const pal = params.get('paleta');
 if (pal) document.documentElement.dataset.pal = pal;
 render();
 acompanhar();
+if (DB.dev.admin || Object.values(DB.boxes).some(b => b.sync)) config().then(c => c && setTimeout(conferirAdmin, 1500));
 {
   let cod = limpaCodigo(params.get('c') || '');
   if (cod.length === 12) {
@@ -708,8 +821,11 @@ acompanhar();
     history.replaceState(null, '', location.pathname);
   } else { try { cod = localStorage.getItem(PEND) || ''; } catch (e) { cod = ''; } }
   if (cod && DB.boxes[cod]) { try { localStorage.removeItem(PEND); } catch (e) {} cod = ''; }
+  const conv = limpaConvite(params.get('convite') || '');
+  if (conv) { DB.dev.convite = conv; save(); history.replaceState(null, '', location.pathname); }
   setTimeout(() => {
-    if (cod && !instalado() && params.get('c')) dialogoInstalar(cod);
+    if (conv && !cod) { if (!instalado()) dialogoInstalar(conv, true); else dialogoCofrinho(null, !S); }
+    else if (cod && !instalado() && params.get('c')) dialogoInstalar(cod);
     else if (cod) { try { localStorage.removeItem(PEND); } catch (e) {} dialogoEntrar(cod); }
     else if (!S) dialogoCofrinho(null, true);
   }, 300);
