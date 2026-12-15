@@ -1,0 +1,61 @@
+rules_version = '2';
+// Regras do app de finanças. Cole este arquivo inteiro em Firestore Database > Regras e toque em Publicar.
+// - Só quem tem login (e-mail e senha) entra.
+// - O código da casa é a chave para entrar nela. Ninguém consegue listar as casas.
+// - Lançamentos, contas fixas, cartões e ajustes só são lidos e gravados por quem é membro da casa.
+// - Nada é apagado de verdade: excluir marca del = true, para a lixeira poder desfazer.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function authed() { return request.auth != null; }
+    function casaDoc(c) { return /databases/$(database)/documents/casas/$(c); }
+    function membro(c) { return authed() && request.auth.uid in get(casaDoc(c)).data.membros; }
+    function shortStr(v, n) { return v is string && v.size() <= n; }
+    function money(v) { return v is int && v >= 0 && v < 100000000000; }
+
+    match /users/{u} {
+      allow read: if authed() && request.auth.uid == u;
+      allow create, update: if authed() && request.auth.uid == u
+        && request.resource.data.keys().hasOnly(['nome', 'casa'])
+        && shortStr(request.resource.data.nome, 40)
+        && shortStr(request.resource.data.casa, 20);
+      allow delete: if false;
+    }
+
+    match /casas/{c} {
+      allow get: if authed();
+      allow list, delete: if false;
+      allow create: if authed()
+        && c.size() >= 10 && c.size() <= 20
+        && request.resource.data.keys().hasOnly(['nome', 'membros', 'nomes', 'criada', 'dono'])
+        && request.resource.data.membros == [request.auth.uid]
+        && request.resource.data.dono == request.auth.uid
+        && shortStr(request.resource.data.nome, 40);
+      // membro muda o nome da casa
+      allow update: if (membro(c)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome'])
+          && shortStr(request.resource.data.nome, 40))
+        // quem tem o código entra: só se acrescenta à lista, até 4 pessoas
+        || (authed()
+          && !(request.auth.uid in resource.data.membros)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membros', 'nomes'])
+          && request.resource.data.membros == resource.data.membros.concat([request.auth.uid])
+          && request.resource.data.membros.size() <= 4
+          && request.resource.data.nomes.diff(resource.data.nomes).affectedKeys().hasOnly([request.auth.uid]));
+
+      match /{col}/{id} {
+        allow read: if membro(c) && col in ['lanc', 'rec', 'marc', 'cartoes', 'cfg'];
+        allow create, update: if membro(c)
+          && col in ['lanc', 'rec', 'marc', 'cartoes', 'cfg']
+          && request.resource.data.id == id
+          && id.size() <= 60
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.upd is int
+          && request.resource.data.keys().size() <= 30
+          && shortStr(request.resource.data.get('desc', ''), 80)
+          && shortStr(request.resource.data.get('nome', ''), 60)
+          && (!('v' in request.resource.data) || money(request.resource.data.v));
+        allow delete: if false;
+      }
+    }
+  }
+}
