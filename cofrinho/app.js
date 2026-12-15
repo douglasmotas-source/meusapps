@@ -1,5 +1,5 @@
 'use strict';
-const VERSION = '1.0.4';
+const VERSION = '1.0.5';
 const KEY = 'cofrinho-v1';
 
 /* ---------- desenhos (sem emoji) ---------- */
@@ -267,8 +267,17 @@ function gesto(el, cb) {
 }
 
 /* ---------- tela ---------- */
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+function renderResumo(bump) {
+  const d = new Date(), ini = new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+  let g = 0, s = 0;
+  for (const m of S.movs) if (m.ts >= ini) { if (m.tipo === 'in') g += m.v; else s += m.v; }
+  const mes = MESES[d.getMonth()];
+  document.getElementById('resumo').innerHTML = `<div class="t">Em ${mes}</div><div class="r"><div><span class="k">Guardou</span><b${bump ? ' class="bump"' : ''}>+ ${brl(g)}</b></div><div class="sep"></div><div><span class="k">Gastou</span><b class="o${bump ? ' bump' : ''}">− ${brl(s)}</b></div></div>`;
+}
 function render(o = {}) {
   const s = saldo();
+  renderResumo(o.bump);
   const sv = document.getElementById('saldo');
   sv.textContent = brl(s);
   if (o.bump) { sv.classList.remove('bump'); void sv.offsetWidth; sv.classList.add('bump'); }
