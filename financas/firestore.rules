@@ -1,6 +1,6 @@
 rules_version = '2';
 // Regras do app de finanças. Cole este arquivo inteiro em Firestore Database > Regras e toque em Publicar.
-// - Só quem tem login (e-mail e senha) entra.
+// - Cada celular entra sozinho (login anônimo, sem e-mail nem senha).
 // - O código da casa é a chave para entrar nela. Ninguém consegue listar as casas.
 // - Lançamentos, contas fixas, cartões e ajustes só são lidos e gravados por quem é membro da casa.
 // - Nada é apagado de verdade: excluir marca del = true, para a lixeira poder desfazer.
@@ -34,12 +34,12 @@ service cloud.firestore {
       allow update: if (membro(c)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['nome'])
           && shortStr(request.resource.data.nome, 40))
-        // quem tem o código entra: só se acrescenta à lista, até 4 pessoas
+        // quem tem o código entra: só se acrescenta à lista, até 12 aparelhos
         || (authed()
           && !(request.auth.uid in resource.data.membros)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['membros', 'nomes'])
           && request.resource.data.membros == resource.data.membros.concat([request.auth.uid])
-          && request.resource.data.membros.size() <= 4
+          && request.resource.data.membros.size() <= 12
           && request.resource.data.nomes.diff(resource.data.nomes).affectedKeys().hasOnly([request.auth.uid]));
 
       match /{col}/{id} {

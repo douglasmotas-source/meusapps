@@ -68,17 +68,11 @@ export async function startCloud(config, emulator) {
 export function currentUser() {
   return new Promise(ok => { const off = fb.auth.onAuthStateChanged(fb.a, u => { off(); ok(u); }); });
 }
-export async function entrar(email, senha) {
-  return (await fb.auth.signInWithEmailAndPassword(fb.a, email.trim(), senha)).user;
-}
-export async function criarConta(nome, email, senha) {
-  const u = (await fb.auth.createUserWithEmailAndPassword(fb.a, email.trim(), senha)).user;
-  try { await fb.auth.updateProfile(u, { displayName: nome }); } catch (e) { /* o nome também fica em users/ */ }
-  await fb.fs.setDoc(fb.fs.doc(fb.db, 'users', u.uid), { nome, casa: '' });
-  return u;
+/* entra sem e-mail e sem senha; o aparelho fica conectado */
+export async function entrarAnonimo() {
+  return (await fb.auth.signInAnonymously(fb.a)).user;
 }
 export function sair() { return fb.auth.signOut(fb.a); }
-export function esqueciSenha(email) { return fb.auth.sendPasswordResetEmail(fb.a, email.trim()); }
 
 export async function perfil(uid) {
   const ref = fb.fs.doc(fb.db, 'users', uid);
@@ -105,7 +99,7 @@ export async function entrarCasa(uid, nome, id) {
   if (!s || !s.exists()) return { ok: false, why: 'nao' };
   const d = s.data();
   if (!d.membros.includes(uid)) {
-    if (d.membros.length >= 4) return { ok: false, why: 'cheia' };
+    if (d.membros.length >= 12) return { ok: false, why: 'cheia' };
     const b = fb.fs.writeBatch(fb.db);
     b.update(casaRef(id), { membros: [...d.membros, uid], [`nomes.${uid}`]: nome });
     b.set(fb.fs.doc(fb.db, 'users', uid), { nome, casa: id });

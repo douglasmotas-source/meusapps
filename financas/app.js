@@ -1,5 +1,5 @@
 /* Finanças do casal: quanto ainda dá para gastar hoje. */
-const VERSION = '0.2.1';
+const VERSION = '0.3.0';
 import * as ST from './store.js';
 
 /* ---------- utilidades ---------- */
@@ -353,10 +353,11 @@ function renderAjustes() {
     const cs = S.casa;
     h += `<div class="lbl">Nossa casa</div><div class="card">
       <div class="row"><div class="sp"><b>${esc(cs.nome)}</b><div class="muted">${(cs.membros || []).map(u => esc(nomeDe(u) || '?')).join(' e ')}</div></div></div>
-      <p class="muted" style="margin:14px 0 4px">Para a outra pessoa entrar: ela cria a conta dela no app e digita este código.</p>
+      <p class="muted" style="margin:14px 0 4px">Este é o código da casa. Com ele a outra pessoa entra, e vocês entram de novo se trocarem de celular. Guarde bem e não passe para mais ninguém.</p>
       <div class="code">${esc(cs.id)}</div>
-      <button class="btn g full" data-a="copiar">Copiar código</button></div>
-      <div class="lbl">Conta</div><div class="card"><div class="row"><div class="sp"><b>${esc(S.me.nome)}</b><div class="muted">${esc(S.me.email || '')}</div></div><button class="btn sm g" data-a="sair">Sair</button></div></div>`;
+      <button class="btn ok full" data-a="convidar">Enviar convite</button>
+      <button class="btn g full" style="margin-top:8px" data-a="copiar">Copiar código</button></div>
+      <div class="lbl">Este celular</div><div class="card"><div class="row"><div class="sp"><b>${esc(S.me.nome)}</b><div class="muted">Conectado sem senha. Para sair, tenha o código guardado.</div></div><button class="btn sm g" data-a="sair">Sair</button></div></div>`;
   } else {
     h += `<div class="lbl">Sincronização</div><div class="card"><b>Dados só neste aparelho</b><p class="muted">Quando o Firebase estiver configurado, o app passa a pedir login e os dados ficam iguais nos dois celulares. O que estiver aqui sobe junto.</p></div>`;
   }
@@ -388,6 +389,7 @@ $('#main').addEventListener('click', e => {
   else if (a === 'meta') editarMeta();
   else if (a === 'restaurar') { const x = D[b.dataset.col].find(x => x.id === id); if (x) { S.put(b.dataset.col, { ...x, del: false, delAt: null }); toast('Voltou da lixeira'); } }
   else if (a === 'copiar') { navigator.clipboard && navigator.clipboard.writeText(S.casa.id).then(() => toast('Código copiado'), () => {}); }
+  else if (a === 'convidar') { convidar(); }
   else if (a === 'sair') { ST.sair().then(() => location.reload()); }
   else if (a === 'csv') baixarCSV();
 });
@@ -543,77 +545,66 @@ async function config() {
   try { return (await import('./firebase-config.js')).default || null; } catch (e) { return null; }
 }
 
-function telaAuth(modo, msg) {
-  $('#title').textContent = 'Finanças'; $('#sub').textContent = '';
-  $('#tabs').hidden = true; $('#fab').hidden = true;
-  const criar = modo === 'criar';
-  $('#main').innerHTML = `<div class="auth"><h2>${criar ? 'Criar conta' : 'Entrar'}</h2><p class="muted">${criar ? 'Cada um cria a própria conta. Depois vocês entram na mesma casa.' : 'Use o e-mail e a senha da sua conta.'}</p>
-    <form id="fa">${criar ? '<label class="f" for="an">Seu nome</label><input id="an" maxlength="40" autocomplete="given-name" required>' : ''}
-    <label class="f" for="ae">E-mail</label><input id="ae" type="email" autocomplete="username" required>
-    <label class="f" for="as">Senha</label><input id="as" type="password" autocomplete="${criar ? 'new-password' : 'current-password'}" minlength="6" required>
-    <div class="err" id="aerr">${esc(msg || '')}</div>
-    <button class="btn ok full" type="submit">${criar ? 'Criar conta' : 'Entrar'}</button></form>
-    <button class="btn g full" style="margin-top:10px" id="atroca">${criar ? 'Já tenho conta' : 'Criar conta'}</button>
-    ${criar ? '' : '<button class="btn full" style="margin-top:10px;background:none;color:var(--mut)" id="aesq">Esqueci a senha</button>'}</div>`;
-  $('#atroca').onclick = () => telaAuth(criar ? 'entrar' : 'criar');
-  const esq = $('#aesq');
-  if (esq) esq.onclick = async () => {
-    const em = $('#ae').value; if (!em) { $('#aerr').textContent = 'Digite o e-mail primeiro.'; return; }
-    try { await ST.esqueciSenha(em); $('#aerr').textContent = 'Mandamos um e-mail para trocar a senha.'; } catch (e) { $('#aerr').textContent = erroAuth(e); }
-  };
-  $('#fa').onsubmit = async ev => {
-    ev.preventDefault();
-    const btn = $('#fa button[type=submit]'); btn.disabled = true; $('#aerr').textContent = '';
-    try {
-      const u = criar ? await ST.criarConta($('#an').value.trim(), $('#ae').value, $('#as').value) : await ST.entrar($('#ae').value, $('#as').value);
-      await depoisDoLogin(u, criar ? $('#an').value.trim() : null);
-    } catch (e) { $('#aerr').textContent = erroAuth(e); btn.disabled = false; }
-  };
-}
+/* Entrada igual ao Cofrinho: sem e-mail nem senha. O código da casa é a chave.
+   O aparelho fica conectado sozinho (login anônimo guardado no aparelho). */
 function erroAuth(e) {
   const c = (e && e.code) || '';
-  if (c.includes('invalid-credential') || c.includes('wrong-password') || c.includes('user-not-found')) return 'E-mail ou senha errados.';
-  if (c.includes('email-already-in-use')) return 'Já existe uma conta com esse e-mail. Toque em "Já tenho conta".';
-  if (c.includes('weak-password')) return 'A senha precisa de pelo menos 6 caracteres.';
-  if (c.includes('invalid-email')) return 'Esse e-mail não parece certo.';
-  if (c.includes('network')) return 'Sem internet. Tente de novo quando conectar.';
+  if (c.includes('network') || c.includes('unavailable')) return 'Sem internet. Tente de novo quando conectar.';
   if (c.includes('too-many')) return 'Muitas tentativas. Espere um pouco.';
+  if (c.includes('operation-not-allowed') || c.includes('admin-restricted')) return 'A entrada pelo código ainda não está ligada no servidor.';
   return 'Não deu certo (' + (c || (e && e.message) || 'erro') + ').';
 }
 
-function telaCasa(user, nome, msg) {
-  $('#title').textContent = 'Finanças'; $('#tabs').hidden = true; $('#fab').hidden = true;
-  $('#main').innerHTML = `<div class="auth"><h2>Olá, ${esc(nome)}</h2><p class="muted">Agora falta a casa: um lugar com os dados de vocês dois.</p>
-    <div class="card" style="margin-top:16px"><b>A outra pessoa já criou?</b><p class="muted">Digite o código que aparece em Ajustes no celular dela.</p>
-    <input id="cc" placeholder="Código da casa" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase;letter-spacing:.08em">
+function telaEntrada(user, nomeSalvo, msg) {
+  $('#title').textContent = 'Finanças'; $('#sub').textContent = '';
+  $('#tabs').hidden = true; $('#fab').hidden = true;
+  const cod = (params.get('c') || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  $('#main').innerHTML = `<div class="auth"><h2>Bem-vindo!</h2><p class="muted">Aqui vocês dois veem quanto ainda dá para gastar hoje.</p>
+    <label class="f" for="an">Seu nome</label><input id="an" maxlength="40" autocomplete="given-name" value="${esc(nomeSalvo || '')}">
+    <div class="card" style="margin-top:16px"><b>Recebeu um código?</b><p class="muted">Digite o código da casa que a outra pessoa mandou.</p>
+    <input id="cc" placeholder="Código da casa" autocapitalize="characters" autocomplete="off" value="${esc(cod)}" style="text-transform:uppercase;letter-spacing:.08em">
     <button class="btn ok full" style="margin-top:10px" id="centrar">Entrar na casa</button></div>
-    <div class="card"><b>Primeira vez?</b><p class="muted">Crie a casa e depois passe o código para a outra pessoa.</p>
-    <input id="cn" placeholder="Nome da casa" value="Casa de ${esc(nome)}" maxlength="40">
-    <button class="btn full" style="margin-top:10px" id="ccriar">Criar a casa</button></div>
-    <div class="err" id="cerr">${esc(msg || '')}</div>
-    <button class="btn full" style="background:none;color:var(--mut)" id="csair">Sair da conta</button></div>`;
-  $('#csair').onclick = () => ST.sair().then(() => location.reload());
+    <div class="card"><b>Primeira vez?</b><p class="muted">Crie a casa e depois mande o código para a outra pessoa.</p>
+    <button class="btn full" style="margin-top:4px" id="ccriar">Criar a casa</button></div>
+    <div class="err" id="cerr">${esc(msg || '')}</div></div>`;
+  const nome = () => $('#an').value.trim();
+  const travar = on => { $('#centrar').disabled = on; $('#ccriar').disabled = on; };
+  const pronto = async () => {
+    if (!nome()) { $('#cerr').textContent = 'Digite seu nome primeiro.'; $('#an').focus(); return null; }
+    $('#cerr').textContent = ''; travar(true);
+    try { return user || (user = await ST.entrarAnonimo()); } catch (e) { $('#cerr').textContent = erroAuth(e); travar(false); return null; }
+  };
   $('#centrar').onclick = async () => {
-    const code = $('#cc').value; if (!code.trim()) return;
+    const code = $('#cc').value; if (!code.trim()) { $('#cerr').textContent = 'Digite o código da casa.'; return; }
+    const u = await pronto(); if (!u) return;
     try {
-      const r = await ST.entrarCasa(user.uid, nome, code);
-      if (!r.ok) { $('#cerr').textContent = r.why === 'cheia' ? 'Essa casa já está cheia.' : 'Não achei essa casa. Confira o código.'; return; }
-      abrirCasa(user, nome, r.id);
-    } catch (e) { $('#cerr').textContent = erroAuth(e); }
+      const r = await ST.entrarCasa(u.uid, nome(), code);
+      if (!r.ok) { $('#cerr').textContent = r.why === 'cheia' ? 'Essa casa já está cheia.' : 'Não achei essa casa. Confira o código.'; travar(false); return; }
+      history.replaceState(null, '', location.pathname + (EMU ? '?emu=' + EMU : ''));
+      abrirCasa(u, nome(), r.id);
+    } catch (e) { $('#cerr').textContent = erroAuth(e); travar(false); }
   };
   $('#ccriar').onclick = async () => {
+    const u = await pronto(); if (!u) return;
     try {
-      const id = await ST.criarCasa(user.uid, nome, $('#cn').value.trim() || 'Nossa casa');
-      await abrirCasa(user, nome, id, true);
-    } catch (e) { $('#cerr').textContent = erroAuth(e); }
+      const id = await ST.criarCasa(u.uid, nome(), 'Casa de ' + nome());
+      await abrirCasa(u, nome(), id, true);
+    } catch (e) { $('#cerr').textContent = erroAuth(e); travar(false); }
   };
 }
 
-async function depoisDoLogin(user, nomeNovo) {
-  let p = await ST.perfil(user.uid);
-  const nome = (p && p.nome) || nomeNovo || user.displayName || (user.email || '').split('@')[0];
-  if (!p || !p.casa) return telaCasa(user, nome);
-  abrirCasa(user, nome, p.casa);
+async function depoisDoLogin(user) {
+  const p = await ST.perfil(user.uid);
+  if (!p || !p.casa) return telaEntrada(user, p && p.nome);
+  abrirCasa(user, p.nome || 'Você', p.casa);
+}
+
+function convidar() {
+  const code = S.casa.id;
+  const link = location.origin + location.pathname + '?c=' + code;
+  const txt = `Oi! Vamos cuidar do nosso dinheiro juntos no app Finanças. 💚\n\n1. Abra este link no Safari do iPhone:\n${link}\n\n2. Para virar app: toque em Compartilhar e depois em "Adicionar à Tela de Início".\n\n3. Abra o app pelo ícone, digite seu nome e este código da casa: ${code}\nDepois toque em "Entrar na casa".\n\nNão precisa de e-mail nem senha.`;
+  if (navigator.share) navigator.share({ text: txt }).catch(() => {});
+  else if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast('Convite copiado'), () => {});
 }
 
 async function abrirCasa(user, nome, casaId, nova) {
@@ -646,7 +637,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && S)
   try {
     await ST.startCloud(cfgFb, EMU);
     const u = await ST.currentUser();
-    if (!u) return telaAuth('entrar');
+    if (!u) return telaEntrada(null);
     await depoisDoLogin(u);
   } catch (e) {
     console.error(e);
