@@ -1,5 +1,5 @@
 /* Finanças do casal: quanto ainda dá para gastar hoje. */
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 import * as ST from './store.js';
 
 /* ---------- utilidades ---------- */
@@ -71,7 +71,7 @@ let FILTRO = 'todos';
 const vivos = arr => arr.filter(x => !x.del);
 const cartao = id => D.cartoes.find(c => c.id === id);
 const cfg = () => D.cfg.find(c => c.id === 'geral') || { id: 'geral', meta: 0, metaPct: 0 };
-const nomeDe = u => (S && S.casa && S.casa.nomes && S.casa.nomes[u]) || (u === 'local' ? 'Você' : '');
+const nomeDe = u => u === 'banco' ? 'Banco' : (S && S.casa && S.casa.nomes && S.casa.nomes[u]) || (u === 'local' ? 'Você' : '');
 const marcDe = (recId, mes) => D.marc.find(m => m.id === `${recId}_${mes}`);
 
 /* mês (AAAA-MM) da fatura em que cai uma compra feita no cartão */
@@ -360,6 +360,12 @@ function renderAjustes() {
       <div class="lbl">Este celular</div><div class="card"><div class="row"><div class="sp"><b>${esc(S.me.nome)}</b><div class="muted">Conectado sem senha. Para sair, tenha o código guardado.</div></div><button class="btn sm g" data-a="sair">Sair</button></div></div>`;
   } else {
     h += `<div class="lbl">Sincronização</div><div class="card"><b>Dados só neste aparelho</b><p class="muted">Quando o Firebase estiver configurado, o app passa a pedir login e os dados ficam iguais nos dois celulares. O que estiver aqui sobe junto.</p></div>`;
+  }
+  const bk = D.cfg.find(c => c.id === 'banco');
+  if (bk) {
+    const quando = new Date(bk.ultima);
+    h += `<div class="lbl">Bancos</div><div class="card list" style="padding:4px 14px">${(bk.contas || []).map(a => `<div class="it"><i class="cat">${a.tipo === 'CREDIT' ? IC.cartao : IC.debito}</i><span class="tx"><b>${esc(a.nome)}</b><span>${a.tipo === 'CREDIT' ? 'fatura atual' : 'saldo'}</span></span><span class="v num">${brl(a.saldo || 0)}</span></div>`).join('')}</div>
+      <p class="muted" style="margin:8px 4px">Os gastos do cartão, débito e Pix chegam sozinhos, duas vezes por dia. Atualizado em ${diaCurto(isoDia(quando))} às ${pad(quando.getHours())}:${pad(quando.getMinutes())}.</p>`;
   }
   h += `<div class="lbl">Lixeira</div><div class="card list" style="padding:4px 14px">${lix.length ? lix.map(([col, x]) => `<div class="it"><i class="cat">${col === 'lanc' ? catIc(x.cat) : col === 'cartoes' ? IC.cartao : IC.fixa}</i><span class="tx"><b>${esc(x.desc || x.nome || catNome(x.cat))}</b><span>${x.v != null ? brl(x.v) + ' · ' : ''}excluído ${diaCurto(isoDia(new Date(x.delAt)))}${S.mode === 'cloud' && x.by ? ' por ' + esc(nomeDe(x.by)) : ''}</span></span><button class="btn sm g" data-a="restaurar" data-col="${col}" data-id="${x.id}">Desfazer</button></div>`).join('') : '<div class="empty">Vazia. O que for excluído fica aqui por 30 dias.</div>'}</div>
     <div class="lbl">Cópia dos dados</div><div class="card"><button class="btn g full" data-a="csv">Baixar planilha (CSV)</button></div>
