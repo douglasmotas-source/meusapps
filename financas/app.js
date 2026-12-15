@@ -1,5 +1,5 @@
 /* Finanças do casal: quanto ainda dá para gastar hoje. */
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 import * as ST from './store.js';
 import { lerTexto } from './leitor.js';
 
@@ -385,6 +385,10 @@ function gradeMes(mes) {
   const L = vivos(D.lanc).filter(l => mesDe(l.data) === mes);
   const P = SB && mes >= mesDe(hoje) ? projecao(mes) : null;
   const porDia = P ? Object.fromEntries(P.dias.map(x => [x.d, x])) : {};
+  if (!SB && mes >= mesDe(hoje)) {   // sem saldo informado: mostra o que está previsto (faturas, fixas), sem o saldo
+    const X = movimentos({ v: 0, dia: hoje, ids: [], ts: 0 }, mes), pd = prevDiario() || 0;
+    for (let d = hoje; d <= `${mes}-${pad(ult)}`; d = diaMais(d, 1)) porDia[d] = { d, evs: X.ev.filter(e => e.data === d), gasto: d === hoje ? Math.max(pd, X.deHoje) : pd, bal: null };
+  }
   for (let i = 1; i <= ult; i++) {
     const d = `${mes}-${pad(i)}`, x = { d, en: 0, sa: 0, di: 0, ec: 0, cc: 0, bal: null, prev: false, itens: L.filter(l => l.data === d), evs: [] };
     const pj = porDia[d];
@@ -571,7 +575,7 @@ function renderContas() {
   h += `<div class="sec">cartões e faturas<button data-a="novo-cartao">+ cartão</button></div>`;
   h += fats.length ? `<div class="list pad">${fats.map(f => {
     const lb = X.fats[f.c.id], cb = (bk.contas || []).find(c => c.cartao === f.c.id);
-    const rb = lb && (lb.find(x => mesDe(x.data) === mes) || (mes === mesDe(hoje) && lb.find(x => x.aberta)));
+    const rb = lb && lb.find(x => mesDe(x.data) === mes);   // cada fatura aparece só no mês em que vence
     if (lb && !rb) return `<button class="it" data-a="cartao" data-id="${f.c.id}">${bola('cc')}<span class="tx"><b>${esc(f.c.nome)}</b><span>sem fatura com vencimento neste mês</span></span></button>`;
     const v = rb ? rb.v : f.v, venc = rb ? rb.data : f.vence;
     const sub = rb ? (rb.aberta ? `aberta · banco ${brl(cb.aberto || 0)}${rb.v !== (cb.aberto || 0) ? ` + lançadas ${brl(rb.v - (cb.aberto || 0))}` : ''}` : 'fechada') : `${f.n} ${f.n === 1 ? 'compra' : 'compras'}`;
