@@ -88,6 +88,65 @@ main{background:var(--m);flex:1;min-height:0;overflow-x:hidden;overflow-y:auto;o
 .it .v.in{color:var(--m)}
 .it .v.out{color:var(--p2)}
 .tip{text-align:center;color:var(--tx2);font-size:14px;margin:4px 0 22px}
+.ttl{flex:1;min-width:0}
+.ttl h1{flex:none}
+.quem{display:inline-flex;align-items:center;gap:6px;border:0;background:rgba(255,255,255,.14);color:var(--w);border-radius:999px;padding:3px 12px 3px 10px;margin-top:4px;font-size:15px;font-weight:800;max-width:100%}
+.quem:empty{display:none}
+.quem span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.quem svg{width:12px;height:12px;flex:none;opacity:.85}
+.dot{width:9px;height:9px;border-radius:50%;flex:none;background:#A9C4BC}
+.dot.ok{background:#8FF0C8;box-shadow:0 0 0 3px rgba(143,240,200,.25)}
+.dot.pend{background:#FFD36E}
+.dot.err{background:#FFB3C2}
+button.pig{border:0;padding:0;cursor:pointer;transition:transform .12s ease}
+button.pig:active{transform:scale(.92)}
+button.pig img{display:block}
+.coin-drop{position:fixed;z-index:50;width:24px;height:24px;pointer-events:none;animation:drop .9s cubic-bezier(.5,0,.7,1) forwards}
+@keyframes drop{0%{transform:translateY(-10px) scale(.6);opacity:0}25%{opacity:1;transform:translateY(0) scale(1)}100%{transform:translateY(46px) scale(.5);opacity:0}}
+.bmenu{position:fixed;z-index:31;width:min(330px,calc(100vw - 20px));background:var(--card);border-radius:24px;padding:10px;box-shadow:0 18px 40px rgba(0,0,0,.25);animation:grow .26s var(--ease) both;max-height:calc(100% - 20px);overflow-y:auto}
+.bm-t{font-size:13px;font-weight:800;color:var(--tx2);text-transform:uppercase;letter-spacing:.06em;padding:6px 10px 6px}
+.bm-it{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:54px;border:2px solid transparent;border-radius:16px;background:var(--bg);padding:0 14px;margin-bottom:6px;text-align:left}
+.bm-it.on{border-color:var(--m);background:var(--ml)}
+.bm-it .nm{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:900;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bm-it .sv{font-weight:800;color:var(--m);white-space:nowrap}
+.bm-it .sy{width:8px;height:8px;border-radius:50%;background:var(--m);opacity:.6;flex:none}
+.bm-acts{margin-top:4px}
+.bm-acts button{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;border:0;border-radius:14px;background:none;padding:0 10px;font-size:17px;font-weight:800;text-align:left}
+.bm-acts button:active,.bm-it:active{transform:scale(.98)}
+.bm-acts svg{width:22px;height:22px;color:var(--m);flex:none}
+.bm-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:8px;padding:10px 10px 4px;border-top:1px solid var(--line)}
+.bm-foot button{display:inline-flex;align-items:center;gap:7px;border:0;background:none;padding:6px 0;color:var(--tx2);font-size:14px;font-weight:700}
+.bm-foot button svg{width:17px;height:17px}
+.bm-foot .ver{font-size:12px;color:var(--tx2);opacity:.7}
+.tog{display:flex;align-items:center;gap:14px;width:100%;border:3px solid var(--line);border-radius:18px;background:var(--card);padding:12px 14px;margin:2px 0 14px;text-align:left}
+.tog i{width:46px;height:28px;border-radius:14px;background:var(--line);position:relative;flex:none;transition:background .2s}
+.tog i::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s var(--ease)}
+.tog.on{border-color:var(--m)}
+.tog.on i{background:var(--m)}
+.tog.on i::after{transform:translateX(18px)}
+.tog b{display:block;font-size:17px}
+.tog small{display:block;font-size:14px;color:var(--tx2);font-weight:600}
+.lnk{display:block;margin:14px auto 2px;border:0;background:none;color:var(--m);font-size:16px;font-weight:800;text-decoration:underline;text-underline-offset:3px}
+.note{font-size:15px;color:var(--tx2);margin:0 2px 14px;line-height:1.45}
+.note.c{text-align:center}
+.msg p.lead{font-size:18px}
+label.f small{font-weight:600;color:var(--tx2)}
+.qr{width:min(240px,70vw);margin:4px auto 10px;background:#fff;border-radius:18px;padding:8px}
+.qr svg{width:100%;height:auto}
+.code{text-align:center;font-size:26px;font-weight:900;letter-spacing:.08em;margin-bottom:12px;color:var(--tx)}
+input.code-in{text-align:center;font-size:22px;font-weight:900;letter-spacing:.08em}
+.btn.cam{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-bottom:16px}
+.btn.cam svg{width:26px;height:26px}
+.btn:disabled{opacity:.6}
+.papel{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+.papel button{border:3px solid var(--line);border-radius:18px;background:var(--card);padding:12px;text-align:left;transition:border-color .15s,transform .12s}
+.papel button.on{border-color:var(--m);background:var(--ml)}
+.papel b{display:block;font-size:17px}
+.papel span{display:block;font-size:13px;color:var(--tx2);font-weight:600;line-height:1.3;margin-top:2px}
+.scan{position:relative;border-radius:20px;overflow:hidden;background:#000;aspect-ratio:1}
+.scan video{width:100%;height:100%;object-fit:cover;display:block}
+.scan i{position:absolute;inset:18%;border:4px solid rgba(255,255,255,.9);border-radius:18px;box-shadow:0 0 0 999px rgba(0,0,0,.3)}
+[hidden]{display:none!important}
 /* barra do resumo do mês: no fluxo da coluna, sem position:fixed */
 .resumo{flex:none;background:var(--m2);color:var(--w);padding:8px 20px calc(var(--sabx, var(--sab)) + 8px);border-radius:22px 22px 0 0;box-shadow:0 -6px 16px rgba(0,0,0,.12);text-align:center}
 .resumo .t{font-size:13px;opacity:.85}
@@ -166,9 +225,8 @@ input.t.err{border-color:var(--p);animation:shake .42s ease-in-out}
 <body>
 <header class="top">
   <div class="wrap head">
-    <div class="pig" id="pig"></div>
-    <h1>Meu Cofrinho</h1>
-    <button class="iconbtn" id="menuBtn" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+    <button class="pig" id="pig" type="button" aria-label="Cofrinhos"></button>
+    <div class="ttl"><h1>Meu Cofrinho</h1><button class="quem" id="quem" type="button"></button></div>
   </div>
   <div class="wrap saldo">
     <div class="k">Dinheiro no cofrinho</div>

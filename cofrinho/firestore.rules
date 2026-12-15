@@ -1,0 +1,72 @@
+rules_version = '2';
+// Regras do Cofrinho. Cole este arquivo inteiro em Firestore Database > Regras e toque em Publicar.
+// - Só aparelhos com o login anônimo do app entram.
+// - O código do cofrinho é a chave: quem sabe o código lê e grava naquele cofrinho. Ninguém consegue listar os cofrinhos.
+// - Para criar um cofrinho é preciso um convite ativo e com vaga (invites/{CONVITE}: active, max, used, last).
+// - Desativar o convite (active = false) faz os cofrinhos daquela família pararem de aceitar gravações.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function authed() { return request.auth != null; }
+    function inviteDoc(inv) { return /databases/$(database)/documents/invites/$(inv); }
+    function boxDoc(b) { return /databases/$(database)/documents/boxes/$(b); }
+    function boxActive(b) {
+      return exists(boxDoc(b)) && get(inviteDoc(get(boxDoc(b)).data.invite)).data.active == true;
+    }
+    function shortStr(v, n) { return v is string && v.size() <= n; }
+
+    match /invites/{inv} {
+      allow get: if authed();
+      allow list, create, delete: if false;
+      // usar uma vaga do convite: só junto com a criação de um cofrinho novo, no mesmo envio
+      allow update: if authed()
+        && resource.data.active == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'last'])
+        && request.resource.data.used == resource.data.used + 1
+        && request.resource.data.used <= resource.data.max
+        && request.resource.data.last is string
+        && !exists(boxDoc(request.resource.data.last))
+        && existsAfter(boxDoc(request.resource.data.last));
+    }
+
+    match /boxes/{b} {
+      allow get: if authed();
+      allow list, delete: if false;
+      allow create: if authed()
+        && b.size() >= 12
+        && request.resource.data.keys().hasOnly(['name', 'invite', 'created'])
+        && shortStr(request.resource.data.name, 30)
+        && request.resource.data.invite is string
+        && get(inviteDoc(request.resource.data.invite)).data.active == true
+        && getAfter(inviteDoc(request.resource.data.invite)).data.last == b;
+      allow update: if authed()
+        && boxActive(b)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name'])
+        && shortStr(request.resource.data.name, 30);
+
+      match /movs/{id} {
+        allow read: if authed();
+        allow create, update: if authed() && boxActive(b)
+          && request.resource.data.id == id
+          && request.resource.data.keys().hasOnly(['id', 'tipo', 'v', 'desc', 'ts', 'by', 'upd', 'del'])
+          && (request.resource.data.get('del', false) == true || (
+                request.resource.data.tipo in ['in', 'out']
+                && request.resource.data.v is int && request.resource.data.v > 0 && request.resource.data.v < 1000000000
+                && shortStr(request.resource.data.get('desc', ''), 40)
+                && shortStr(request.resource.data.get('by', ''), 30)));
+        allow delete: if false;
+      }
+      match /metas/{id} {
+        allow read: if authed();
+        allow create, update: if authed() && boxActive(b)
+          && request.resource.data.id == id
+          && request.resource.data.keys().hasOnly(['id', 'nome', 'valor', 'prazo', 'marcos', 'criada', 'upd', 'del'])
+          && (request.resource.data.get('del', false) == true || (
+                shortStr(request.resource.data.nome, 30)
+                && request.resource.data.valor is int && request.resource.data.valor > 0 && request.resource.data.valor < 1000000000
+                && request.resource.data.prazo in ['curto', 'medio', 'longo']
+                && request.resource.data.marcos is list && request.resource.data.marcos.size() <= 10));
+        allow delete: if false;
+      }
+    }
+  }
+}
