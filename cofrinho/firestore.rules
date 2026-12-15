@@ -13,19 +13,41 @@ service cloud.firestore {
       return exists(boxDoc(b)) && get(inviteDoc(get(boxDoc(b)).data.invite)).data.active == true;
     }
     function shortStr(v, n) { return v is string && v.size() <= n; }
+    // administrador: aparelho cujo número está em admins/{número} (cadastrado só pelo console)
+    function isAdmin() { return authed() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+
+    match /admins/{u} {
+      allow get: if authed() && request.auth.uid == u;
+      allow list, write: if false;
+    }
 
     match /invites/{inv} {
       allow get: if authed();
-      allow list, create, delete: if false;
+      allow list: if isAdmin();
+      allow delete: if false;
+      // o administrador cria convites pelo app
+      allow create: if isAdmin()
+        && inv.size() >= 6 && inv.size() <= 30
+        && request.resource.data.keys().hasOnly(['active', 'max', 'used', 'last', 'name', 'created', 'by'])
+        && request.resource.data.active == true
+        && request.resource.data.used == 0
+        && request.resource.data.last == ''
+        && request.resource.data.max is int && request.resource.data.max > 0 && request.resource.data.max <= 20
+        && shortStr(request.resource.data.name, 30)
+        && request.resource.data.by == request.auth.uid;
+      // o administrador liga ou desliga um convite
+      allow update: if (isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+        && request.resource.data.active is bool)
       // usar uma vaga do convite: só junto com a criação de um cofrinho novo, no mesmo envio
-      allow update: if authed()
+        || (authed()
         && resource.data.active == true
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['used', 'last'])
         && request.resource.data.used == resource.data.used + 1
         && request.resource.data.used <= resource.data.max
         && request.resource.data.last is string
         && !exists(boxDoc(request.resource.data.last))
-        && existsAfter(boxDoc(request.resource.data.last));
+        && existsAfter(boxDoc(request.resource.data.last)));
     }
 
     match /boxes/{b} {
