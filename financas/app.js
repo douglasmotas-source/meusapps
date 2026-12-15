@@ -650,7 +650,7 @@ function editarLanc(l) {
         const p = s.querySelector('#dup') || s.querySelector('.bd').appendChild(Object.assign(document.createElement('p'), { id: 'dup', className: 'aviso' }));
         if (p) p.innerHTML = `Parece que o banco já trouxe este gasto: <b>${esc(jaVeio.desc || '')}</b>, ${brl(jaVeio.v)} em ${diaCurto(jaVeio.data)}. Se for o mesmo, feche sem lançar.`;
         if (p) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-        toast('Parece que o banco já trouxe este gasto'); return;
+        return;
       }
       S.put('lanc', l); closeSheet(); toast(novo ? 'Lançado' : 'Salvo');
       return;
