@@ -7,3 +7,7 @@ Os dados ficam só no aparelho. Use **Ajustes › Exportar cópia** de vez em qu
 ## Instalar no iPhone
 1. Abra o endereço do GitHub Pages no Safari.
 2. Toque em Compartilhar › Adicionar à Tela de Início.
+
+## Outros apps neste repositório
+- **LevelUp** (`levelup/`): progressão de carga na academia.
+- **Cofrinho** (`cofrinho/`): mesada das crianças, com Guardei/Gastei, metas e histórico. Abra `/meu-peso/cofrinho/` no Chrome (Android) ou Safari (iPhone) e adicione à tela inicial.
