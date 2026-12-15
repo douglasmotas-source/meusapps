@@ -50,7 +50,12 @@ export async function startCloud(config, emulator) {
   try {
     db = fs.initializeFirestore(app, { localCache: fs.persistentLocalCache({ tabManager: fs.persistentMultipleTabManager() }) });
   } catch (e) { db = fs.getFirestore(app); }
-  const a = auth.getAuth(app);
+  // Guarda o login no aparelho (IndexedDB e, se falhar, localStorage) para não pedir senha toda vez.
+  let a;
+  try {
+    a = auth.initializeAuth(app, { persistence: [auth.indexedDBLocalPersistence, auth.browserLocalPersistence] });
+  } catch (e) { a = auth.getAuth(app); }
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) { /* opcional */ }
   if (emulator) {
     auth.connectAuthEmulator(a, `http://${emulator}:9099`, { disableWarnings: true });
     fs.connectFirestoreEmulator(db, emulator, 8080);
