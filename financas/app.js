@@ -1,5 +1,5 @@
 /* Finanças do casal: quanto ainda dá para gastar hoje. */
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 import * as ST from './store.js';
 
 /* ---------- utilidades ---------- */
@@ -316,6 +316,27 @@ function renderExtrato() {
 }
 
 /* ---------- Contas: entradas, fixas, cartões ---------- */
+/* previsão de gasto diário: créditos previstos − gastos previstos (fixas, parcelas e meta) ÷ dias do mês */
+function cardPrevisao(mes, M) {
+  const dias = ultimoDia(mes), diario = M.livre / dias;
+  const L = (n, v, cls = '') => `<div class="row" style="padding:3px 0"><span class="sp muted">${n}</span><b class="num ${cls}">${v}</b></div>`;
+  let real = '';
+  if (mes === mesDe(hojeISO())) {
+    const H = calcHoje(), acima = H.media > diario;
+    real = `<div class="row" style="padding:10px 0 0;margin-top:8px;border-top:1px solid var(--ln)"><span class="sp muted">Seu gasto médio até hoje</span><b class="num ${acima ? 'neg' : 'pos'}">${brl(H.media)}/dia</b></div>`;
+  } else if (mes < mesDe(hojeISO())) {
+    const gasto = M.variaveis.reduce((a, l) => a + l.v, 0);
+    real = `<div class="row" style="padding:10px 0 0;margin-top:8px;border-top:1px solid var(--ln)"><span class="sp muted">Gasto médio real</span><b class="num ${gasto / dias > diario ? 'neg' : 'pos'}">${brl(gasto / dias)}/dia</b></div>`;
+  }
+  return `<div class="card" style="margin-top:12px"><div class="lbl" style="margin:0 0 6px">Previsão do mês</div>
+    ${L('Créditos previstos', '+' + brl(M.receitas), 'pos')}
+    ${L('Gastos previstos (fixas e parcelas)', '−' + brl(M.fixas))}
+    ${M.meta ? L('Meta de poupança', '−' + brl(M.meta)) : ''}
+    ${L('Sobra para o dia a dia', brl(M.livre))}
+    <div class="row" style="padding:12px 0 2px"><span class="sp"><b>Previsão de gasto diário</b><div class="muted">${brl(M.livre)} ÷ ${dias} dias</div></span><b class="num ${diario < 0 ? 'neg' : ''}" style="font-size:24px">${brl(diario)}</b></div>
+    ${real}</div>`;
+}
+
 function renderContas() {
   $('#title').textContent = 'Contas do mês'; $('#sub').textContent = '';
   const mes = MES_CONTAS, M = contaMes(mes), hoje = hojeISO();
@@ -330,7 +351,7 @@ function renderContas() {
   const ent = recs.filter(r => r.tipo === 'receita'), fix = recs.filter(r => r.tipo === 'fixa');
   const fats = faturas(mes);
   let h = `<div class="mnav"><button data-a="cmes-1" aria-label="Mês anterior">‹</button><b>${nomeMes(mes)}</b><button data-a="cmes+1" aria-label="Próximo mês">›</button></div>
-    <div class="sum"><div><b class="num pos">${brl0(M.receitas)}</b><span>entradas</span></div><div><b class="num">${brl0(M.fixas)}</b><span>fixas e parcelas</span></div><div><b class="num">${brl0(M.livre)}</b><span>livre p/ o dia a dia</span></div></div>
+    ${cardPrevisao(mes, M)}
     <div class="lbl">Entradas<button data-a="nova-rec" data-t="receita">+ Entrada</button></div>
     ${ent.length ? `<div class="card list" style="padding:4px 14px">${ent.map(linha).join('')}</div>` : `<div class="card empty">Cadastre os salários e outras entradas de todo mês.</div>`}
     <div class="lbl">Contas fixas<button data-a="nova-rec" data-t="fixa">+ Fixa</button></div>
